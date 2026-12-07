@@ -55,7 +55,7 @@ export interface LinuxSettingsFacts {
   readonly detectedDesktopEnvironment: LinuxDesktopKey
   readonly windowingMode: PlatformWindowingMode
   /** Effective backend; 'unavailable' on native Wayland without a working tool. */
-  readonly inputBackend: PlatformInputBackend | 'unavailable'
+  readonly inputBackend: PlatformInputBackend | 'unavailable' | 'detecting'
   readonly clipboardBackend: PlatformClipboardBackend
   readonly shortcutBackend: PlatformShortcutBackend
   readonly nativeWayland: boolean
@@ -72,13 +72,13 @@ export interface LinuxSettingsFacts {
   /** A Wayland session exists to switch to. */
   readonly waylandSessionAvailable: boolean
   readonly evdevReadable: boolean
-  readonly ydotoolAvailable: boolean
-  readonly wtypeAvailable: boolean
+  readonly ydotoolAvailable?: boolean
+  readonly wtypeAvailable?: boolean
   /** A native overlay host can type into the game. */
   readonly compositorKeyboardAvailable: boolean
   /** A compositor clipboard (data-control or overlay) is available. */
   readonly compositorClipboardAvailable: boolean
-  readonly wlClipboardAvailable: boolean
+  readonly wlClipboardAvailable?: boolean
   readonly displayLocked: boolean
   readonly gameModeMismatch: boolean
 }

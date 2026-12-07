@@ -407,6 +407,13 @@ export const api = {
     ipcRenderer.on('setting-updated', handler)
     return () => ipcRenderer.removeListener('setting-updated', handler)
   },
+  /** Main pushes this when live platform state changes (game mode, recent
+   *  windows, layer-shell capability); the renderer replaces polling with it. */
+  onPlatformSettingsUpdated: (cb: () => void): (() => void) => {
+    const handler = (): void => cb()
+    ipcRenderer.on(IPC_CHANNELS.SETTINGS.PLATFORM_UPDATED_EVENT, handler)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.SETTINGS.PLATFORM_UPDATED_EVENT, handler)
+  },
   onLeagueUpdated: (cb: (league: string) => void): (() => void) => {
     const handler = (_: Electron.IpcRendererEvent, league: string): void => cb(league)
     ipcRenderer.on('league-updated', handler)

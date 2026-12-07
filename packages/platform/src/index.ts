@@ -8,7 +8,6 @@ export {
 } from './boot'
 export type { PlatformPreferences } from './boot'
 export {
-  PLATFORM_GAME_MODE_POLL_MS,
   PLATFORM_SETTING_IDS,
   capturePlatformStartupValues,
   findPlatformSetting,
@@ -40,7 +39,11 @@ export {
 } from './linux/common/wayland/focus'
 export { isNativeWayland } from './linux/common/display'
 export { detectPlatformGameMode } from './linux/game-mode'
-export { getLinuxGameDisplayModeStatus } from './linux/common/game-display-mode'
+export {
+  getLinuxGameDisplayModeStatus,
+  onLinuxGameDisplayModeStatus,
+} from './linux/common/game-display-mode'
+export { onRecentWindowHintsChange } from './linux/common/wayland/focus-cache'
 export { getLinuxDesktop } from './linux/common/desktop'
 export { platform } from './platform'
 export { platformSettingsView } from './settings-view'

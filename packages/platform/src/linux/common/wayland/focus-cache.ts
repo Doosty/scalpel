@@ -41,6 +41,7 @@ let recentWindows: readonly RecentWindow[] = []
 let publishedHints: readonly string[] = []
 let compositorOwned = false
 const listeners = new Set<(focus: WaylandGameFocus | null) => void>()
+const recentListeners = new Set<() => void>()
 
 function sameFocus(a: WaylandGameFocus | null, b: WaylandGameFocus | null): boolean {
   if (a === b) return true
@@ -76,6 +77,13 @@ function publishRecentWindows(next: readonly RecentWindow[]): void {
   if (hints.length === publishedHints.length && hints.every((hint, index) => hint === publishedHints[index])) return
   recentWindows = next
   publishedHints = hints
+  for (const listener of recentListeners) {
+    try {
+      listener()
+    } catch {
+      // Listener errors must not break focus tracking.
+    }
+  }
 }
 
 /** Publish the compositor's activated window. Passing null means no window is
@@ -139,6 +147,15 @@ export function subscribeWaylandFocus(listener: (focus: WaylandGameFocus | null)
   }
 }
 
+/** Subscribe to recent-window changes (the settings title readout). Fires only
+ *  when the paste-ready list actually changes. */
+export function onRecentWindowHintsChange(listener: () => void): () => void {
+  recentListeners.add(listener)
+  return () => {
+    recentListeners.delete(listener)
+  }
+}
+
 /** A compositor adapter owns focus now; the generic zwlr reader must not start
  *  and fight it for the cache. */
 export function setCompositorFocusSource(owned: boolean): void {
@@ -162,4 +179,5 @@ export function __resetWaylandFocusCacheForTests(): void {
   publishedHints = []
   compositorOwned = false
   listeners.clear()
+  recentListeners.clear()
 }

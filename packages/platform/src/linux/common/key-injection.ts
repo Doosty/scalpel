@@ -34,6 +34,12 @@ const cachedExplicit = new Map<InjectionTool, { ok: boolean; at: number }>()
 const PROBE_TTL_MS = 30_000
 let queue: Promise<void> = Promise.resolve()
 
+/** One-shot boot probe. Settings reads this cache only, so rebuilding the view
+ *  never blocks the main process on `execFileSync`. Installing a tool requires
+ *  an app restart, which re-runs the warmup. */
+let probedTools: { ydotool: boolean; wtype: boolean } | null = null
+let warmPromise: Promise<void> | null = null
+
 function probeTool(tool: InjectionTool): boolean {
   try {
     execFileSync(tool, TOOL_PROBES[tool], { stdio: 'ignore', timeout: 1_500 })
@@ -41,6 +47,33 @@ function probeTool(tool: InjectionTool): boolean {
   } catch {
     return false
   }
+}
+
+function probeToolAsync(tool: InjectionTool): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(tool, TOOL_PROBES[tool], { timeout: 1_500 }, (error) => resolve(!error))
+  })
+}
+
+/** Probe both tools once at boot without blocking the main thread. */
+export function warmInjectionToolCache(): Promise<void> {
+  if (warmPromise) return warmPromise
+  warmPromise = Promise.all([probeToolAsync('ydotool'), probeToolAsync('wtype')]).then(([ydotool, wtype]) => {
+    probedTools = { ydotool, wtype }
+    const now = Date.now()
+    cachedExplicit.set('ydotool', { ok: ydotool, at: now })
+    cachedExplicit.set('wtype', { ok: wtype, at: now })
+    cachedTool = { tool: ydotool ? 'ydotool' : wtype ? 'wtype' : null, at: now }
+    reportBreadcrumb(`[linux/input] probed ydotool=${ydotool} wtype=${wtype}`, 'debug')
+  })
+  return warmPromise
+}
+
+/** Cache-only view for settings; undefined means the boot probe is in flight. */
+export function cachedPreferredTool(): InjectionTool | null | undefined {
+  if (!probedTools) return undefined
+  if (probedTools.ydotool) return 'ydotool'
+  return probedTools.wtype ? 'wtype' : null
 }
 
 function getTool(): InjectionTool | null {
@@ -51,15 +84,9 @@ function getTool(): InjectionTool | null {
 }
 
 /** Whether this specific tool can inject, without falling back to the other.
- *  Settings uses it to warn about the chosen tool rather than a substitute. */
-export function injectionToolAvailable(tool: InjectionTool): boolean {
-  const now = Date.now()
-  if (cachedTool?.tool === tool && now - cachedTool.at < PROBE_TTL_MS) return true
-  const cached = cachedExplicit.get(tool)
-  if (cached && now - cached.at < PROBE_TTL_MS) return cached.ok
-  const ok = probeTool(tool)
-  cachedExplicit.set(tool, { ok, at: now })
-  return ok
+ *  Cache-only: `undefined` while the boot probe is still in flight. */
+export function injectionToolAvailable(tool: InjectionTool): boolean | undefined {
+  return probedTools?.[tool]
 }
 
 /** Resolves an explicit ydotool/wtype preference, falling back to whichever

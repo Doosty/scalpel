@@ -49,13 +49,6 @@ export function PlatformTab({ settings, update, onError }: Props): JSX.Element {
     return () => clearTimeout(timer)
   }, [copiedHint])
 
-  // The shared settings store refreshes every 5s for banners; while this tab is
-  // open, refresh faster so the activated-title readout follows app switches.
-  useEffect(() => {
-    const timer = setInterval(() => void refreshPlatformSettings(), 1000)
-    return () => clearInterval(timer)
-  }, [])
-
   const write = useCallback(
     async (id: string, value: string, errorKey?: string) => {
       if (!view) return

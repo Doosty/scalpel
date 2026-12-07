@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
+import { reportBreadcrumb } from '../../../common/diagnostics'
 import { reportLinuxDiagnostic } from '../diagnostics'
 
 /** Minimal native-Wayland clipboard access through wl-clipboard.
@@ -22,6 +23,7 @@ const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'imag
 type CommandError = Error & { code?: number | string; status?: number | null }
 
 let toolsAvailable: boolean | undefined
+let warmPromise: Promise<void> | null = null
 
 function runText(tool: string, args: string[], input?: string, timeoutMs = COMMAND_TIMEOUT_MS): string {
   return execFileSync(tool, args, {
@@ -68,6 +70,28 @@ function isReadTimeout(error: unknown): boolean {
 
 function report(label: string, error: unknown): void {
   reportLinuxDiagnostic(label, error)
+}
+
+function probeVersion(tool: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(tool, ['--version'], { timeout: COMMAND_TIMEOUT_MS }, (error) => resolve(!error))
+  })
+}
+
+/** Probe once at boot without blocking the main thread. Installing wl-clipboard
+ *  later requires an app restart, which re-runs the warmup. */
+export function warmWaylandClipboardTools(): Promise<void> {
+  if (warmPromise) return warmPromise
+  warmPromise = Promise.all([probeVersion(COPY_TOOL), probeVersion(PASTE_TOOL)]).then(([copy, paste]) => {
+    toolsAvailable = copy && paste
+    reportBreadcrumb(`[linux/clipboard] wl-clipboard copy=${copy} paste=${paste}`, 'debug')
+  })
+  return warmPromise
+}
+
+/** Cache-only view for settings; undefined while the boot probe is in flight. */
+export function cachedWaylandClipboardTools(): boolean | undefined {
+  return toolsAvailable
 }
 
 /** True when both wl-clipboard tools are installed and start successfully. */
@@ -180,4 +204,5 @@ export function readWaylandImageDataUrl(): string | null {
 /** @internal Exported so tests can clear the tool-availability cache. */
 export function __resetWaylandClipboardCache(): void {
   toolsAvailable = undefined
+  warmPromise = null
 }

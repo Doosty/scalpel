@@ -35,9 +35,15 @@ function payload(
 }
 
 function installApi(banners?: PlatformSettingsPayload['banners']) {
+  let current = banners
   const bridge = {
-    getPlatformSettings: vi.fn(async () => payload(banners)),
+    getPlatformSettings: vi.fn(async () => payload(current)),
     setPlatformSetting: vi.fn(async () => ({ restartRequired: true })),
+    onSettingUpdated: vi.fn((_cb: (key: string, value: unknown) => void) => () => {}),
+    onPlatformSettingsUpdated: vi.fn((_cb: () => void) => () => {}),
+    setBanners: (next: PlatformSettingsPayload['banners']) => {
+      current = next
+    },
     restartApp: vi.fn(),
   }
   ;(window as unknown as { api: unknown }).api = bridge
@@ -88,6 +94,20 @@ describe('PlatformBanners', () => {
     await waitFor(() =>
       expect(bridge.setPlatformSetting).toHaveBeenCalledWith(PLATFORM_SETTING_IDS.displayMode, 'wayland'),
     )
+  })
+
+  it('refreshes on a pushed platform update instead of polling', async () => {
+    const bridge = installApi([])
+    render(<PlatformBanners enabled />)
+
+    await waitFor(() => expect(bridge.getPlatformSettings).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('status')).toBeNull()
+
+    bridge.setBanners(payload().banners)
+    const push = bridge.onPlatformSettingsUpdated.mock.calls[0]?.[0] as (() => void) | undefined
+    push?.()
+
+    await waitFor(() => expect(screen.getAllByRole('status')).toHaveLength(2))
   })
 
   it('does not fetch or render when the platform reports no settings', () => {

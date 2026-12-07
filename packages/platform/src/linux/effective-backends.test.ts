@@ -6,8 +6,8 @@ vi.mock('./common/global-shortcuts/evdev', async (importOriginal) => ({
 }))
 
 vi.mock('./common/key-injection', () => ({
+  cachedPreferredTool: vi.fn(() => null),
   injectionToolAvailable: vi.fn(() => false),
-  preferredTool: vi.fn(() => null),
 }))
 
 import { resolveLinuxEffectiveBackendsSnapshot } from './effective-backends'

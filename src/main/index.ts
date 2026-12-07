@@ -59,6 +59,7 @@ import {
   setWindowInputFocused,
 } from './overlay'
 import { createAppWindow, showAppWindow, getAppWindow } from './app-window'
+import { installPlatformSettingsBroadcast } from './platform-settings-broadcast'
 import {
   startHotkeyListener,
   setHotkey,
@@ -289,6 +290,10 @@ applyPlatformDefaults()
 setGameTitleOverrides({ poe1: store.get('gameTitlePoe1'), poe2: store.get('gameTitlePoe2') })
 // Before hotkeys or the first overlay window: backends are fixed for the process.
 startPlatform(currentEnv(), readPlatformPreferences(store))
+// Live platform state is pushed to the renderers instead of polled: game-mode
+// detection and the recent-window list are the only parts of the view that
+// change without a setting write.
+installPlatformSettingsBroadcast()
 // Input listeners resolve the platform backend on first use, so they must be
 // installed only after native Wayland support has registered its backend.
 installWindowingInputListeners()

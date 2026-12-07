@@ -136,6 +136,8 @@ function installApi(
       return { restartRequired: true }
     }),
     setSetting: vi.fn(),
+    onSettingUpdated: vi.fn(() => () => {}),
+    onPlatformSettingsUpdated: vi.fn(() => () => {}),
     restartApp: vi.fn(),
   }
   ;(window as unknown as { api: unknown }).api = bridge

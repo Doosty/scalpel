@@ -112,8 +112,14 @@ function discoverKeyboardDevices(): string[] {
 }
 
 /** Whether this user can read at least one keyboard device. */
+let readableCache: boolean | undefined
+
+/** Read access is stable for the process; re-checking it on every settings
+ *  refresh is pointless. Installing the user into the input group requires a
+ *  restart, which re-runs this. */
 export function evdevKeyboardsReadable(): boolean {
-  return discoverKeyboardDevices().some((device) => {
+  if (readableCache !== undefined) return readableCache
+  readableCache = discoverKeyboardDevices().some((device) => {
     try {
       fs.accessSync(device, fs.constants.R_OK)
       return true
@@ -121,6 +127,12 @@ export function evdevKeyboardsReadable(): boolean {
       return false
     }
   })
+  return readableCache
+}
+
+/** @internal Test-only reset. */
+export function __resetEvdevKeyboardsReadableForTests(): void {
+  readableCache = undefined
 }
 
 /** Standalone evdev global shortcuts. Reads /dev/input/event* keyboard devices

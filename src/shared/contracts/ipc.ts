@@ -15,6 +15,7 @@ export const IPC_CHANNELS = {
     GET_PLATFORM: 'get-platform-settings',
     SET_PLATFORM: 'set-platform-setting',
     SETTING_UPDATED_EVENT: 'setting-updated',
+    PLATFORM_UPDATED_EVENT: 'platform-settings-updated',
   },
 
   PROFILES: {

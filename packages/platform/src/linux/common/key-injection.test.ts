@@ -33,6 +33,21 @@ describe('key-injection', () => {
     }
   })
 
+  it('warms the tool cache once and exposes it synchronously to settings', async () => {
+    vi.resetModules()
+    const { cachedPreferredTool, injectionToolAvailable, warmInjectionToolCache } = await import('./key-injection')
+
+    expect(cachedPreferredTool()).toBeUndefined()
+    await warmInjectionToolCache()
+    expect(execFile).toHaveBeenCalledTimes(2)
+    expect(cachedPreferredTool()).toBe('ydotool')
+    expect(injectionToolAvailable('ydotool')).toBe(true)
+    expect(injectionToolAvailable('wtype')).toBe(true)
+
+    await warmInjectionToolCache()
+    expect(execFile).toHaveBeenCalledTimes(2)
+  })
+
   it('taps ydotool with evdev keycodes', async () => {
     const { tapWithTool } = await import('./key-injection')
     tapWithTool('ydotool', UiohookKey.A)

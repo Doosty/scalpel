@@ -1,5 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { __resetWaylandFocusCacheForTests, currentWaylandGameFocus, publishCompositorFocus } from './focus-cache'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  __resetWaylandFocusCacheForTests,
+  currentRecentWindowHints,
+  currentWaylandGameFocus,
+  onRecentWindowHintsChange,
+  publishCompositorFocus,
+  publishRecentWindow,
+} from './focus-cache'
 
 afterEach(() => __resetWaylandFocusCacheForTests())
 
@@ -30,5 +37,21 @@ describe('publishCompositorFocus', () => {
     })
 
     expect(currentWaylandGameFocus()).toMatchObject({ game: false, reason: 'launcher-window' })
+  })
+
+  it('notifies recent-window listeners only when the hint list changes', () => {
+    const listener = vi.fn()
+    const off = onRecentWindowHintsChange(listener)
+
+    publishRecentWindow({ title: 'Zed', appId: 'dev.zed.Zed' })
+    expect(currentRecentWindowHints()).toEqual(['Zed|dev.zed.Zed'])
+    expect(listener).toHaveBeenCalledOnce()
+
+    publishRecentWindow({ title: 'Zed', appId: 'dev.zed.Zed' })
+    expect(listener).toHaveBeenCalledOnce()
+
+    off()
+    publishRecentWindow({ title: 'Path of Exile 2', appId: 'pathofexilesteam.exe' })
+    expect(listener).toHaveBeenCalledOnce()
   })
 })

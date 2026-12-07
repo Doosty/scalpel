@@ -31,7 +31,7 @@ import {
 import { linuxCompositorClipboardAvailable } from './common/clipboard'
 import { toLinuxClipboardBackend, type LinuxClipboardBackend } from './common/clipboard-backend'
 import { toLinuxInputBackend, type LinuxInputBackend } from './common/input-backend'
-import { injectionToolAvailable, preferredTool } from './common/key-injection'
+import { cachedPreferredTool, injectionToolAvailable } from './common/key-injection'
 import {
   portalShortcutsUnavailable,
   evdevKeyboardsReadable,
@@ -40,7 +40,7 @@ import {
   type LinuxShortcutBackend,
 } from './common/global-shortcuts'
 import { nativeOverlayActive, nativeOverlayServices } from './common/native-overlay'
-import { hasWaylandClipboardTools } from './common/wayland/clipboard'
+import { cachedWaylandClipboardTools } from './common/wayland/clipboard'
 import { linuxDesktopHasExactGeometry } from './desktops'
 import {
   evaluateLinuxSettingsRules,
@@ -156,13 +156,14 @@ const CLIPBOARD_HINT_KEYS: Record<ConcreteLinuxClipboardBackend, string> = {
 
 /** What actually injects keys: a backend, or nothing on native Wayland
  *  without a working tool. */
-type EffectiveLinuxInputBackend = Exclude<LinuxInputBackend, 'auto'> | 'unavailable'
+type EffectiveLinuxInputBackend = Exclude<LinuxInputBackend, 'auto'> | 'unavailable' | 'detecting'
 const INPUT_LABEL_KEYS: Record<EffectiveLinuxInputBackend, string> = {
   uiohook: 'settings_linux_input_uiohook',
   ydotool: 'settings_linux_input_ydotool',
   wtype: 'settings_linux_input_wtype',
   compositor: 'settings_linux_input_compositor',
   unavailable: 'settings_linux_input_unavailable',
+  detecting: 'settings_linux_input_detecting',
 }
 const INPUT_HINT_KEYS: Record<EffectiveLinuxInputBackend, string> = {
   uiohook: 'settings_linux_input_desc_uiohook',
@@ -170,6 +171,7 @@ const INPUT_HINT_KEYS: Record<EffectiveLinuxInputBackend, string> = {
   wtype: 'settings_linux_input_desc_wtype',
   compositor: 'settings_linux_input_desc_compositor',
   unavailable: 'settings_linux_input_desc_unavailable',
+  detecting: 'settings_linux_input_desc_detecting',
 }
 
 /** Values that can actually apply on each display server. X11 ignores the
@@ -471,7 +473,9 @@ export function resolveLinuxInputBackend(
     // ydotool, and a host without virtual keyboard or uinput cannot type.
     if (overlay.features.nativeKeys) return 'compositor'
   }
-  return preferredTool('auto') ?? 'unavailable'
+  const tool = cachedPreferredTool()
+  if (tool === undefined) return 'detecting'
+  return tool ?? 'unavailable'
 }
 
 function inputSetting(
@@ -631,15 +635,17 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
   // Availability facts: the view warns about the selected backend, so it must
   // know what the runtime would actually be able to use on this host.
   const compositorKeyboardAvailable = nativeWayland && nativeOverlayServices()?.features.nativeKeys === true
+  // Cache-only: undefined until the async boot probe finishes.
   const ydotoolAvailable =
-    nativeWayland && (inputPreference === 'auto' || inputPreference === 'ydotool') && injectionToolAvailable('ydotool')
-  // Auto only uses wtype when ydotool is missing, so probe it only then.
+    nativeWayland && (inputPreference === 'auto' || inputPreference === 'ydotool')
+      ? injectionToolAvailable('ydotool')
+      : false
   const wtypeAvailable =
-    nativeWayland &&
-    (inputPreference === 'wtype' || (inputPreference === 'auto' && !ydotoolAvailable)) &&
-    injectionToolAvailable('wtype')
+    nativeWayland && (inputPreference === 'auto' || inputPreference === 'wtype')
+      ? injectionToolAvailable('wtype')
+      : false
   const wlClipboardSelected = clipboardPreference === 'auto' || clipboardPreference === 'wl-clipboard'
-  const wlClipboardAvailable = nativeWayland && wlClipboardSelected && hasWaylandClipboardTools()
+  const wlClipboardAvailable = nativeWayland && wlClipboardSelected ? cachedWaylandClipboardTools() : false
 
   // Rules judge effective backends, never the `auto` placeholder: an Auto
   // choice that resolves to a listed value warns exactly like an explicit one.

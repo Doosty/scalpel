@@ -13,6 +13,7 @@ import { setLinuxGameDisplayModeOverride } from './linux/common/game-display-mod
 import { setLinuxClipboardBackend } from './linux/common/clipboard-backend'
 import { enablePortalShortcuts, setLinuxShortcutBackend } from './linux/common/global-shortcuts'
 import { setLinuxInputBackend } from './linux/common/input-backend'
+import { warmInjectionToolCache } from './linux/common/key-injection'
 import { initLinuxLayerShellBackend } from './linux/common/layer-shell/backend'
 import { probeAndReportLinuxLayerShellSupport } from './linux/common/layer-shell/support'
 import { initLinuxRegularWindowSupport } from './linux/common/regular-window/backend'
@@ -22,6 +23,7 @@ import {
   setLinuxRegularWindowMode,
   toLinuxWindowingMode,
 } from './linux/common/layer-shell/windowing'
+import { warmWaylandClipboardTools } from './linux/common/wayland/clipboard'
 import { startWaylandFocusTracking } from './linux/common/wayland/focus'
 import { linuxDesktopAdapter, linuxDesktopAdapterForSession } from './linux/desktops'
 import {
@@ -79,6 +81,13 @@ export function startPlatform(env: PlatformEnv, preferences: PlatformPreferences
   setLinuxClipboardBackend(preferences.clipboardBackend)
   setLinuxShortcutBackend(preferences.shortcutBackend)
   startNativeWaylandSupport(env, preferences)
+  if (isNativeWayland(env.argv)) {
+    // One-shot, non-blocking detection for the settings view. Rebuilding the
+    // view must never spawn a tool synchronously; installing one requires a
+    // restart, which re-runs these.
+    void warmInjectionToolCache()
+    void warmWaylandClipboardTools()
+  }
 }
 
 /** Applies a preference changed while running. Display mode, windowing and the

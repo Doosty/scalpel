@@ -1,11 +1,12 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { PLATFORM_GAME_MODE_POLL_MS, type PlatformSettingsPayload } from '@shared/contracts/platform-settings'
+import type { PlatformSettingsPayload } from '@shared/contracts/platform-settings'
 
 // One shared snapshot per renderer process: the window banner stack and the
-// settings tab both read it, so game-mode polling happens once per window.
+// settings tab both read it. Main pushes an invalidation when platform state
+// changes, so there is no polling timer.
 let snapshot: PlatformSettingsPayload | null = null
-let timer: ReturnType<typeof setInterval> | null = null
 let requestId = 0
+let unsubscribeEvents: (() => void) | null = null
 const listeners = new Set<() => void>()
 
 function notify(): void {
@@ -27,15 +28,20 @@ export async function refreshPlatformSettings(): Promise<void> {
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
-  if (!timer) {
+  if (!unsubscribeEvents) {
     void refreshPlatformSettings()
-    timer = setInterval(() => void refreshPlatformSettings(), PLATFORM_GAME_MODE_POLL_MS)
+    const offSettings = window.api.onSettingUpdated(() => void refreshPlatformSettings())
+    const offPlatform = window.api.onPlatformSettingsUpdated(() => void refreshPlatformSettings())
+    unsubscribeEvents = () => {
+      offSettings()
+      offPlatform()
+    }
   }
   return () => {
     listeners.delete(listener)
-    if (listeners.size === 0 && timer) {
-      clearInterval(timer)
-      timer = null
+    if (listeners.size === 0) {
+      unsubscribeEvents?.()
+      unsubscribeEvents = null
     }
   }
 }
@@ -53,9 +59,7 @@ export function usePlatformSettings(enabled = true): PlatformSettingsPayload | n
 export function resetPlatformSettingsStore(): void {
   requestId++
   snapshot = null
-  if (timer) {
-    clearInterval(timer)
-    timer = null
-  }
+  unsubscribeEvents?.()
+  unsubscribeEvents = null
   listeners.clear()
 }

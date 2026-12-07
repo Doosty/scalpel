@@ -4,7 +4,6 @@
  *  but currently Linux-shaped (display modes, desktop ids). */
 
 export {
-  PLATFORM_GAME_MODE_POLL_MS,
   PLATFORM_SETTING_IDS,
   capturePlatformStartupValues,
   findPlatformSetting,

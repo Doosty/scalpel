@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
+  execFile: vi.fn((_tool: string, _args: string[], _opts: unknown, cb: (error: Error | null) => void) => cb(null)),
   execFileSync: vi.fn(),
   diagnostic: vi.fn(),
 }))
 
-vi.mock('node:child_process', () => ({ execFileSync: mocks.execFileSync }))
+vi.mock('node:child_process', () => ({ execFile: mocks.execFile, execFileSync: mocks.execFileSync }))
 vi.mock('../diagnostics', () => ({ reportLinuxDiagnostic: mocks.diagnostic }))
 
 type WaylandClipboard = typeof import('./clipboard')
@@ -21,12 +22,25 @@ function availableTools(result: string | Buffer = 'ok'): void {
 
 beforeEach(async () => {
   vi.resetModules()
+  mocks.execFile.mockReset()
+  mocks.execFile.mockImplementation((_tool, _args, _opts, cb) => cb(null))
   mocks.execFileSync.mockReset()
   mocks.diagnostic.mockReset()
   mod = await import('./clipboard')
 })
 
 describe('Wayland clipboard', () => {
+  it('warms wl-clipboard availability once and caches it for the view', async () => {
+    expect(mod.cachedWaylandClipboardTools()).toBeUndefined()
+
+    await mod.warmWaylandClipboardTools()
+    expect(mocks.execFile).toHaveBeenCalledTimes(2)
+    expect(mod.cachedWaylandClipboardTools()).toBe(true)
+
+    await mod.warmWaylandClipboardTools()
+    expect(mocks.execFile).toHaveBeenCalledTimes(2)
+  })
+
   it('reads plain text with no trailing newline', () => {
     availableTools('hello')
     expect(mod.readWaylandText()).toBe('hello')
