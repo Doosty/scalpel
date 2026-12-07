@@ -75,7 +75,12 @@ export function startLiveServices(deps: LiveServicesDeps): void {
 
   if (process.env.NODE_ENV === 'development') {
     const ow = getOverlayWindow()
-    ow?.webContents.openDevTools({ mode: 'detach' })
+    // The detached DevTools window is useful when iterating, but noisy for
+    // normal dev runs. SCALPEL_OPEN_DEVTOOLS=0 keeps it closed; the
+    // right-click inspect handler below remains available.
+    const openDevToolsOnStart =
+      process.env.SCALPEL_OPEN_DEVTOOLS !== '0' && process.env.SCALPEL_OPEN_DEVTOOLS !== 'false'
+    if (ow && openDevToolsOnStart) ow.webContents.openDevTools({ mode: 'detach' })
     ow?.webContents.on('context-menu', (_e, params) => {
       ow.webContents.inspectElement(params.x, params.y)
     })

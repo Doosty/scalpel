@@ -139,6 +139,14 @@ they are missing, install warns and native Wayland falls back to X11.
 Running `npm run dev` without dependencies installed stops with a short notice
 instead of failing later with `paraglide-js: command not found`.
 
+In development the detached Chromium DevTools window opens for the overlay.
+Set `SCALPEL_OPEN_DEVTOOLS=0` to keep it closed; right-click inspect still
+opens DevTools on demand.
+
+```sh
+SCALPEL_OPEN_DEVTOOLS=0 npm run dev
+```
+
 ## License
 
 This project is licensed under the [GNU Affero General Public License v3.0](LICENSE).
