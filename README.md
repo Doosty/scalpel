@@ -1,5 +1,7 @@
 # Scalpel
 
+> This fork's `main` carries upstream's open Linux desktop pull requests. See [FORK.md](FORK.md).
+
 Path of Exile's first ever fourth-party tool. An overlay to edit your filter, price check items, generate regex and tons more.
 
 ## Features
