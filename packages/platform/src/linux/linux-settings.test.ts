@@ -83,20 +83,93 @@ describe('linuxSettingsView', () => {
     // No detected desktop has a layer-shell path, so the option is not offered.
     expect(windowing.options.map((option) => option.id)).toEqual(['auto', 'x11', 'window'])
 
+    // Running X11 only offers the backends it can actually use.
     const input = advanced.settings[2]
     expect(input.availability).toBe('available')
     expect(input.requiresRestart).not.toBe(true)
-    expect(input.options.map((option) => option.id)).toEqual(['auto', 'uiohook', 'ydotool', 'wtype', 'compositor'])
+    expect(input.options.map((option) => option.id)).toEqual(['auto', 'uiohook'])
 
     const clipboard = advanced.settings[3]
     expect(clipboard.availability).toBe('available')
     expect(clipboard.requiresRestart).not.toBe(true)
-    expect(clipboard.options.map((option) => option.id)).toEqual(['auto', 'wl-clipboard', 'compositor', 'native'])
+    expect(clipboard.options.map((option) => option.id)).toEqual(['auto', 'native'])
 
     const shortcut = advanced.settings[4]
     expect(shortcut.availability).toBe('available')
     expect(shortcut.requiresRestart).toBe(true)
-    expect(shortcut.options.map((option) => option.id)).toEqual(['auto', 'evdev', 'portal', 'electron'])
+    expect(shortcut.options.map((option) => option.id)).toEqual(['auto', 'evdev', 'electron'])
+  })
+
+  it('offers only the backends the running display server can use', () => {
+    const wayland = linuxSettingsView({
+      env: env({ XDG_CURRENT_DESKTOP: 'KDE', WAYLAND_DISPLAY: 'wayland-1', DISPLAY: ':0' }, [
+        'scalpel',
+        '--ozone-platform=wayland',
+      ]),
+      displayMode: 'wayland',
+      layerShellCapability: { available: true },
+    }).sections[1].settings
+
+    expect(wayland[1].options.map((option) => option.id)).toEqual(['auto', 'x11', 'window', 'layer-shell'])
+    expect(wayland[2].options.map((option) => option.id)).toEqual(['auto', 'ydotool', 'wtype', 'compositor'])
+    expect(wayland[3].options.map((option) => option.id)).toEqual(['auto', 'wl-clipboard', 'compositor', 'native'])
+    expect(wayland[4].options.map((option) => option.id)).toEqual(['auto', 'evdev', 'portal'])
+
+    // Without an X server there is nothing for the X11 windowing mode to use.
+    const noXwayland = linuxSettingsView({
+      env: env({ WAYLAND_DISPLAY: 'wayland-1' }, ['scalpel', '--ozone-platform=wayland']),
+      displayMode: 'wayland',
+      layerShellCapability: { available: true },
+    }).sections[1].settings[1]
+    expect(noXwayland.options.map((option) => option.id)).toEqual(['auto', 'window', 'layer-shell'])
+  })
+
+  it('banners a pending display-mode change even though the running mode is unchanged', () => {
+    const startup = capturePlatformStartupValues(linuxSettingsView({ env: env(), displayMode: 'x11' }))
+    const changed = linuxSettingsView({ env: env(), displayMode: 'wayland' })
+    expect(changed.sections[0].settings[0].appliedValue).toBe('x11')
+    expect(platformBanners(changed, startup)).toEqual([
+      {
+        id: 'restart',
+        messageKey: 'settings_linux_restart_notice',
+        tone: 'warn',
+        action: { kind: 'restart', labelKey: 'common_restart' },
+      },
+    ])
+    // Reverting the selection clears the banner immediately.
+    expect(platformBanners(linuxSettingsView({ env: env(), displayMode: 'x11' }), startup)).toEqual([])
+  })
+
+  it('locks the backend selectors until a pending display-mode restart is applied', () => {
+    const pending = linuxSettingsView({
+      env: env({ WAYLAND_DISPLAY: 'wayland-1' }),
+      displayMode: 'wayland',
+    })
+    const advanced = pending.sections[1].settings
+    expect(advanced[1].availability).toBe('available')
+    for (const setting of advanced.slice(2)) {
+      expect(setting.availability).toBe('disabled')
+      expect(setting.disabledLabelKey).toBe('settings_linux_restart_required')
+    }
+
+    // Reverting the display selection unlocks everything immediately.
+    const reverted = linuxSettingsView({
+      env: env({ WAYLAND_DISPLAY: 'wayland-1' }),
+      displayMode: 'x11',
+    }).sections[1].settings
+    for (const setting of reverted.slice(2)) {
+      expect(setting.availability).toBe('available')
+      expect(setting.disabledLabelKey).toBeUndefined()
+    }
+    expect(noticeKeys(reverted[1])).toEqual([])
+  })
+
+  it('does not lock the backends when the pending display mode is unreachable', () => {
+    const view = linuxSettingsView({ env: env(), displayMode: 'wayland' })
+    expect(noticeKeys(view.sections[0].settings[0])).toContain('settings_linux_display_wayland_unavailable')
+    for (const setting of view.sections[1].settings.slice(2)) {
+      expect(setting.availability).toBe('available')
+    }
   })
 
   it('disables the display selector when an explicit Ozone flag is present', () => {
@@ -279,7 +352,10 @@ describe('linuxSettingsView', () => {
 
   it('hides layer-shell on desktops without a path and explains the fallback', () => {
     const gnome = linuxSettingsView({
-      env: env({ XDG_CURRENT_DESKTOP: 'GNOME', WAYLAND_DISPLAY: 'wayland-1' }, ['scalpel', '--ozone-platform=wayland']),
+      env: env({ XDG_CURRENT_DESKTOP: 'GNOME', WAYLAND_DISPLAY: 'wayland-1', DISPLAY: ':0' }, [
+        'scalpel',
+        '--ozone-platform=wayland',
+      ]),
       displayMode: 'wayland',
     })
     const [desktop, windowing] = gnome.sections[1].settings
@@ -290,7 +366,7 @@ describe('linuxSettingsView', () => {
     expect(windowing.appliedValue).toBe('window')
 
     const hyprland = linuxSettingsView({
-      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }, ['scalpel', '--ozone-platform=wayland']),
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc', DISPLAY: ':0' }, ['scalpel', '--ozone-platform=wayland']),
       displayMode: 'wayland',
       layerShellCapability: { available: true },
     })
@@ -305,7 +381,7 @@ describe('linuxSettingsView', () => {
 
   it('detects COSMIC and uses the generic layer-shell path', () => {
     const view = linuxSettingsView({
-      env: env({ XDG_CURRENT_DESKTOP: 'COSMIC', WAYLAND_DISPLAY: 'wayland-1' }, [
+      env: env({ XDG_CURRENT_DESKTOP: 'COSMIC', WAYLAND_DISPLAY: 'wayland-1', DISPLAY: ':0' }, [
         'scalpel',
         '--ozone-platform=wayland',
       ]),
@@ -437,7 +513,7 @@ describe('linuxSettingsView', () => {
     expect(defaulted.options[0].effectiveLabelKey).toBe('settings_linux_backend_layer_shell')
 
     const explicitX11 = linuxSettingsView({
-      env: env({}, ['scalpel', '--ozone-platform=wayland']),
+      env: env({ DISPLAY: ':0' }, ['scalpel', '--ozone-platform=wayland']),
       windowingMode: 'x11',
       layerShellCapability: { available: true },
     }).sections[1].settings[1]
@@ -477,48 +553,28 @@ describe('linuxSettingsView', () => {
     expect(auto.effectiveValue).toBe('x11')
     expect(noticeKeys(auto)).toEqual([])
 
-    const explicit = linuxSettingsView({
+    // A stored layer-shell choice on X11 reads Auto; the option is not offered.
+    const stored = linuxSettingsView({
       env: env({ XDG_CURRENT_DESKTOP: 'KDE' }),
       displayMode: 'wayland',
       windowingMode: 'layer-shell',
       layerShellCapability: { available: true },
     }).sections[1].settings[1]
-    expect(explicit.value).toBe('layer-shell')
-    expect(explicit.appliedValue).toBe('x11')
-    expect(noticeKeys(explicit)).toEqual(['settings_linux_windowing_wayland_required'])
-    expect(explicit.notices?.[0]?.params).toBeUndefined()
-    expect(noticeKeys(explicit)).not.toContain('settings_linux_backend_fallback')
-  })
+    expect(stored.value).toBe('auto')
+    expect(stored.appliedValue).toBe('x11')
+    expect(stored.options.map((option) => option.id)).toEqual(['auto', 'x11', 'window'])
+    expect(noticeKeys(stored)).toEqual([])
 
-  it('warns inline instead of forcing Ozone when layer shell is selected on X11', () => {
-    const view = linuxSettingsView({
-      env: env({ XDG_CURRENT_DESKTOP: 'KDE' }),
-      displayMode: 'x11',
-      windowingMode: 'layer-shell',
-      layerShellCapability: { available: true },
-    })
-    const windowing = view.sections[1].settings[1]
-
-    expect(windowing.value).toBe('layer-shell')
-    expect(windowing.appliedValue).toBe('x11')
-    expect(windowing.notices).toEqual([
-      {
-        messageKey: 'settings_linux_windowing_wayland_required',
-        params: undefined,
-        tone: 'warn',
-      },
-    ])
-    expect(platformBanners(view, {})).toEqual([])
-
-    // A user-supplied Ozone flag still controls the display selector; do not
-    // offer an action the settings handler would reject.
-    const locked = linuxSettingsView({
-      env: env({ XDG_CURRENT_DESKTOP: 'KDE' }, ['scalpel', '--ozone-platform=x11']),
+    // Once the process actually runs Wayland, layer-shell is selectable.
+    const wayland = linuxSettingsView({
+      env: env({ XDG_CURRENT_DESKTOP: 'KDE', WAYLAND_DISPLAY: 'wayland-1' }, ['scalpel', '--ozone-platform=wayland']),
+      displayMode: 'wayland',
       windowingMode: 'layer-shell',
       layerShellCapability: { available: true },
     }).sections[1].settings[1]
-    expect(noticeKeys(locked)).toEqual(['settings_linux_windowing_wayland_required'])
-    expect(locked.notices?.[0]?.action).toBeUndefined()
+    expect(wayland.value).toBe('layer-shell')
+    expect(wayland.appliedValue).toBe('layer-shell')
+    expect(noticeKeys(wayland)).toEqual([])
   })
 
   it('falls back to a regular window with a translated reason when the layer-shell host is unavailable', () => {
@@ -540,7 +596,7 @@ describe('linuxSettingsView', () => {
     })
   })
 
-  it('warns when an explicit backend selection is incompatible with the display mode', () => {
+  it('drops stored backend choices the running display server cannot use', () => {
     const advanced = linuxSettingsView({
       env: env(),
       displayMode: 'x11',
@@ -550,11 +606,20 @@ describe('linuxSettingsView', () => {
     }).sections[1].settings
 
     const byId = (id: string) => advanced.find((item) => item.id === id)
-    expect(noticeKeys(byId(LINUX_SETTING_IDS.clipboardBackend)!)).toEqual(['settings_linux_clipboard_wayland_required'])
-    expect(noticeKeys(byId(LINUX_SETTING_IDS.inputBackend)!)).toEqual(['settings_linux_input_wayland_required'])
-    expect(noticeKeys(byId(LINUX_SETTING_IDS.shortcutBackend)!)).toEqual(['settings_linux_shortcuts_wayland_required'])
-    // The notices no longer carry a display switch action.
-    expect(byId(LINUX_SETTING_IDS.clipboardBackend)?.notices?.[0]?.action).toBeUndefined()
+    const clipboard = byId(LINUX_SETTING_IDS.clipboardBackend)!
+    expect(clipboard.value).toBe('auto')
+    expect(clipboard.appliedValue).toBe('native')
+    expect(clipboard.options.map((option) => option.id)).toEqual(['auto', 'native'])
+
+    const input = byId(LINUX_SETTING_IDS.inputBackend)!
+    expect(input.value).toBe('auto')
+    expect(input.appliedValue).toBe('uiohook')
+    expect(input.options.map((option) => option.id)).toEqual(['auto', 'uiohook'])
+
+    const shortcut = byId(LINUX_SETTING_IDS.shortcutBackend)!
+    expect(shortcut.value).toBe('auto')
+    expect(shortcut.appliedValue).toBe('electron')
+    expect(shortcut.options.map((option) => option.id)).toEqual(['auto', 'evdev', 'electron'])
   })
 
   it('judges Auto by its resolved backend and stays quiet when the guess is workable', () => {
@@ -606,8 +671,8 @@ describe('linuxSettingsView', () => {
     })
     expect(noticeKeys(backToX11.sections[0].settings[0])).toEqual(['settings_linux_display_layer_shell_suggested'])
 
-    // An explicit layer-shell selection on X11 also shows the display nudge:
-    // the warning explains why the mode fails, the nudge how to fix it.
+    // X11 does not offer layer-shell, but the display nudge still explains how
+    // to reach the native overlay.
     const explicit = linuxSettingsView({
       env: kdeEnv,
       displayMode: 'x11',
@@ -615,7 +680,8 @@ describe('linuxSettingsView', () => {
       layerShellCapability: { available: true, backendId: 'kwin-layer-shell' },
     })
     expect(noticeKeys(explicit.sections[0].settings[0])).toEqual(['settings_linux_display_layer_shell_suggested'])
-    expect(noticeKeys(explicit.sections[1].settings[1])).toEqual(['settings_linux_windowing_wayland_required'])
+    expect(explicit.sections[1].settings[1].value).toBe('auto')
+    expect(noticeKeys(explicit.sections[1].settings[1])).toEqual([])
 
     // A desktop whose Auto guess is X11 gets no layer-shell nudge.
     const x11Desktop = linuxSettingsView({

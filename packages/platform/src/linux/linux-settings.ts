@@ -173,8 +173,28 @@ const INPUT_HINT_KEYS: Record<EffectiveLinuxInputBackend, string> = {
   unavailable: 'settings_linux_input_desc_unavailable',
 }
 
+/** Values that can actually apply on each display server. X11 ignores the
+ *  Wayland tools, and native Wayland cannot use the X11-only paths, so the
+ *  selector must not offer them at all. */
+const X11_INPUT_BACKENDS: readonly LinuxInputBackend[] = ['auto', 'uiohook']
+const WAYLAND_INPUT_BACKENDS: readonly LinuxInputBackend[] = ['auto', 'ydotool', 'wtype', 'compositor']
+const X11_CLIPBOARD_BACKENDS: readonly LinuxClipboardBackend[] = ['auto', 'native']
+const WAYLAND_CLIPBOARD_BACKENDS: readonly LinuxClipboardBackend[] = ['auto', 'wl-clipboard', 'compositor', 'native']
+const X11_SHORTCUT_BACKENDS: readonly LinuxShortcutBackend[] = ['auto', 'evdev', 'electron']
+const WAYLAND_SHORTCUT_BACKENDS: readonly LinuxShortcutBackend[] = ['auto', 'evdev', 'portal']
+
 /** Only named desktops we expose in the selector are confident detections. */
 const CONFIDENT_DESKTOP_PREFERENCES = new Set<LinuxDesktopPreference>(CONCRETE_DESKTOP_IDS)
+
+/** A stored value that no longer applies on this display server reads Auto. */
+function normalizePreference<T extends string>(value: T, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(value) ? value : fallback
+}
+
+/** Keep only the options the running display server can apply. */
+function limitOptions<T extends PlatformSettingDescriptor>(setting: T, allowed: readonly string[]): T {
+  return { ...setting, options: setting.options.filter((option) => allowed.includes(option.id)) }
+}
 
 export function toLinuxGameDisplayModePreference(value: unknown): LinuxGameDisplayModePreference {
   return value === 'auto' || value === 'detect' || value === 'x11' || value === 'wayland' ? value : 'auto'
@@ -284,14 +304,18 @@ function displaySetting(
   const explicit = input.explicitDisplayMode ?? explicitLinuxDisplayMode(env.argv, env.env)
   const saved = toLinuxDisplayMode(input.displayMode)
   const mode = input.explicitDisplayMode ?? appliedMode
+  const selected = selectedDisplayMode(input, env)
 
   return {
     id: LINUX_SETTING_IDS.displayMode,
     labelKey: 'settings_linux_heading',
     // The selector shows the saved preference, so a change is visible before the
     // restart that applies it. A real launch flag is authoritative and disables it.
-    value: selectedDisplayMode(input, env),
+    value: selected,
     appliedValue: mode,
+    // The saved selection is exactly what a restart will run; `mode` stays the
+    // running display server until then.
+    restartValue: selected,
     options: [
       { id: 'x11', labelKey: DISPLAY_LABEL_KEYS.x11, hintKey: 'settings_linux_mode_x11_hint' },
       { id: 'wayland', labelKey: DISPLAY_LABEL_KEYS.wayland, hintKey: 'settings_linux_mode_wayland_hint' },
@@ -385,6 +409,7 @@ function shortcutSetting(
   resolved: ConcreteLinuxShortcutBackend,
   auto: ConcreteLinuxShortcutBackend,
   rules: LinuxSettingsRulesResult,
+  locked: boolean,
 ): PlatformSettingDescriptor {
   return {
     id: LINUX_SETTING_IDS.shortcutBackend,
@@ -401,7 +426,8 @@ function shortcutSetting(
       { id: 'portal', labelKey: SHORTCUT_LABEL_KEYS.portal, hintKey: SHORTCUT_HINT_KEYS.portal },
       { id: 'electron', labelKey: SHORTCUT_LABEL_KEYS.electron, hintKey: SHORTCUT_HINT_KEYS.electron },
     ],
-    availability: 'available',
+    availability: locked ? 'disabled' : 'available',
+    disabledLabelKey: locked ? 'settings_linux_restart_required' : undefined,
     hintKey: preference === 'auto' ? undefined : SHORTCUT_HINT_KEYS[preference],
     notices: rules.noticesBySetting[LINUX_SETTING_IDS.shortcutBackend],
     errorKey: 'settings_linux_backend_error',
@@ -426,6 +452,7 @@ function clipboardSetting(
   resolved: ConcreteLinuxClipboardBackend,
   auto: ConcreteLinuxClipboardBackend,
   rules: LinuxSettingsRulesResult,
+  locked: boolean,
 ): PlatformSettingDescriptor {
   return {
     id: LINUX_SETTING_IDS.clipboardBackend,
@@ -450,7 +477,8 @@ function clipboardSetting(
       },
       { id: 'native', labelKey: CLIPBOARD_LABEL_KEYS.native, hintKey: CLIPBOARD_HINT_KEYS.native },
     ],
-    availability: 'available',
+    availability: locked ? 'disabled' : 'available',
+    disabledLabelKey: locked ? 'settings_linux_restart_required' : undefined,
     hintKey: preference === 'auto' ? undefined : CLIPBOARD_HINT_KEYS[preference],
     notices: rules.noticesBySetting[LINUX_SETTING_IDS.clipboardBackend],
     errorKey: 'settings_linux_backend_error',
@@ -483,6 +511,7 @@ function inputSetting(
   resolved: EffectiveLinuxInputBackend,
   auto: EffectiveLinuxInputBackend,
   rules: LinuxSettingsRulesResult,
+  locked: boolean,
 ): PlatformSettingDescriptor {
   return {
     id: LINUX_SETTING_IDS.inputBackend,
@@ -496,7 +525,8 @@ function inputSetting(
       { id: 'wtype', labelKey: INPUT_LABEL_KEYS.wtype, hintKey: INPUT_HINT_KEYS.wtype },
       { id: 'compositor', labelKey: INPUT_LABEL_KEYS.compositor, hintKey: INPUT_HINT_KEYS.compositor },
     ],
-    availability: 'available',
+    availability: locked ? 'disabled' : 'available',
+    disabledLabelKey: locked ? 'settings_linux_restart_required' : undefined,
     hintKey: preference === 'auto' ? undefined : INPUT_HINT_KEYS[preference],
     notices: rules.noticesBySetting[LINUX_SETTING_IDS.inputBackend],
     errorKey: 'settings_linux_backend_error',
@@ -510,7 +540,6 @@ function windowingSetting(
   resolved: LinuxWindowingResolution,
   auto: LinuxWindowingResolution,
   rules: LinuxSettingsRulesResult,
-  layerShellSupported: boolean,
 ): PlatformSettingDescriptor {
   return {
     id: LINUX_SETTING_IDS.windowingMode,
@@ -525,17 +554,11 @@ function windowingSetting(
       },
       { id: 'x11', labelKey: WINDOWING_LABEL_KEYS.x11, hintKey: WINDOWING_HINT_KEYS.x11 },
       { id: 'window', labelKey: WINDOWING_LABEL_KEYS.window, hintKey: WINDOWING_HINT_KEYS.window },
-      // Desktops like GNOME have no layer-shell path at all; offering it would
-      // only produce an option that can never apply.
-      ...(layerShellSupported
-        ? [
-            {
-              id: 'layer-shell',
-              labelKey: WINDOWING_LABEL_KEYS['layer-shell'],
-              hintKey: WINDOWING_HINT_KEYS['layer-shell'],
-            },
-          ]
-        : []),
+      {
+        id: 'layer-shell',
+        labelKey: WINDOWING_LABEL_KEYS['layer-shell'],
+        hintKey: WINDOWING_HINT_KEYS['layer-shell'],
+      },
     ],
     availability: 'available',
     hintKey: preference === 'auto' ? undefined : WINDOWING_HINT_KEYS[preference],
@@ -563,12 +586,28 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
   const nativeOverlay = nativeOverlayActive()
   const compositorClipboardAvailable = nativeWayland && linuxCompositorClipboardAvailable()
   const capability = input.layerShellCapability ?? defaultLinuxLayerShellCapability()
-  const windowingPreference = toLinuxWindowingMode(input.windowingMode)
   const detectedEnvironment = input.detectedDesktop ?? detectDesktopEnvironment(env)
+  const wayland = activeDisplayMode === 'wayland'
+  const xwaylandAvailable = Boolean(env.env.DISPLAY)
+  const waylandSessionAvailable = nativeWayland || Boolean(env.env.WAYLAND_DISPLAY)
+  const displayModeSelected = selectedDisplayMode(input, env)
+  const displayChangePending = displayModeSelected !== activeDisplayMode
+  // Only lock when the pending change can actually be applied; otherwise the
+  // user would be stuck with disabled controls until they notice and revert.
+  const displayChangeAchievable =
+    !displayChangePending || (displayModeSelected === 'wayland' ? waylandSessionAvailable : xwaylandAvailable)
+  const backendControlsLocked = displayChangePending && displayChangeAchievable
 
-  const inputPreference = toLinuxInputBackend(input.inputBackend)
-  const clipboardPreference = toLinuxClipboardBackend(input.clipboardBackend)
-  const shortcutPreference = toLinuxShortcutBackend(input.shortcutBackend)
+  const inputOptions = wayland ? WAYLAND_INPUT_BACKENDS : X11_INPUT_BACKENDS
+  const clipboardOptions = wayland ? WAYLAND_CLIPBOARD_BACKENDS : X11_CLIPBOARD_BACKENDS
+  const shortcutOptions = wayland ? WAYLAND_SHORTCUT_BACKENDS : X11_SHORTCUT_BACKENDS
+  const inputPreference = normalizePreference(toLinuxInputBackend(input.inputBackend), inputOptions, 'auto')
+  const clipboardPreference = normalizePreference(
+    toLinuxClipboardBackend(input.clipboardBackend),
+    clipboardOptions,
+    'auto',
+  )
+  const shortcutPreference = normalizePreference(toLinuxShortcutBackend(input.shortcutBackend), shortcutOptions, 'auto')
 
   // Auto is a best guess derived once from environment detection: the desktop
   // defaults map plus live capability facts. Explicit selections always win,
@@ -579,9 +618,15 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
   // The adapter/defaults model is the single source of truth: only profiles
   // with a layer-shell path get the option and the X11 switch nudge.
   const desktopSupportsLayerShell = suggestedMode === 'layer-shell'
-  // Do not keep a stored layer-shell selection on a desktop that cannot use it.
-  const effectiveWindowingPreference =
-    windowingPreference === 'layer-shell' && !desktopSupportsLayerShell ? 'auto' : windowingPreference
+  const windowingOptions: PlatformWindowingMode[] = ['auto']
+  if (!wayland || xwaylandAvailable) windowingOptions.push('x11')
+  windowingOptions.push('window')
+  if (wayland && desktopSupportsLayerShell) windowingOptions.push('layer-shell')
+  const effectiveWindowingPreference = normalizePreference(
+    toLinuxWindowingMode(input.windowingMode),
+    windowingOptions,
+    'auto',
+  )
   const windowingFacts: LinuxWindowingFacts = {
     displayMode: activeDisplayMode,
     nativeWayland,
@@ -629,7 +674,6 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
     injectionToolAvailable('wtype')
   const wlClipboardSelected = clipboardPreference === 'auto' || clipboardPreference === 'wl-clipboard'
   const wlClipboardAvailable = nativeWayland && wlClipboardSelected && hasWaylandClipboardTools()
-  const xwaylandAvailable = Boolean(env.env.DISPLAY)
 
   // Rules judge effective backends, never the `auto` placeholder: an Auto
   // choice that resolves to a listed value warns exactly like an explicit one.
@@ -637,7 +681,7 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
   // coerces away must still warn, so an explicit choice feeds the requested mode.
   const facts: LinuxSettingsFacts = {
     displayMode: activeDisplayMode,
-    displayModeSelected: selectedDisplayMode(input, env),
+    displayModeSelected,
     gameDisplayMode: game.preference,
     desktopEnvironment: desktop.selected,
     detectedDesktopEnvironment: detectedEnvironment,
@@ -653,6 +697,7 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
     desktopSupportsLayerShell,
     desktopGeometryApproximate,
     xwaylandAvailable,
+    waylandSessionAvailable,
     evdevReadable,
     ydotoolAvailable,
     wtypeAvailable,
@@ -678,10 +723,16 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
     collapsed: true,
     settings: [
       desktopSetting(desktop, rules),
-      windowingSetting(effectiveWindowingPreference, resolved, auto, rules, desktopSupportsLayerShell),
-      inputSetting(inputPreference, inputResolved, inputAuto, rules),
-      clipboardSetting(clipboardPreference, clipboardResolved, clipboardAuto, rules),
-      shortcutSetting(shortcutPreference, shortcutResolved, shortcutAuto, rules),
+      limitOptions(windowingSetting(effectiveWindowingPreference, resolved, auto, rules), windowingOptions),
+      limitOptions(inputSetting(inputPreference, inputResolved, inputAuto, rules, backendControlsLocked), inputOptions),
+      limitOptions(
+        clipboardSetting(clipboardPreference, clipboardResolved, clipboardAuto, rules, backendControlsLocked),
+        clipboardOptions,
+      ),
+      limitOptions(
+        shortcutSetting(shortcutPreference, shortcutResolved, shortcutAuto, rules, backendControlsLocked),
+        shortcutOptions,
+      ),
     ],
   }
 

@@ -12,6 +12,7 @@ export function SettingSelectBox<T extends string>({
   onChange,
   disabled = false,
   labelClassName,
+  buttonLabel = 'Change',
 }: {
   label: string
   value: T
@@ -20,6 +21,8 @@ export function SettingSelectBox<T extends string>({
   disabled?: boolean
   /** Optional emphasis for tabs that need a clearer title/value distinction. */
   labelClassName?: string
+  /** Why the control cannot be changed, e.g. "Restart required". */
+  buttonLabel?: string
 }): JSX.Element {
   const current = options.find((o) => o.value === value) ?? options[0]
   // Stable DOM id per-mount so the button's click target is unique when multiple of these
@@ -41,7 +44,7 @@ export function SettingSelectBox<T extends string>({
             sel?.focus()
           }}
         >
-          Change
+          {buttonLabel}
         </button>
         <select
           id={id}

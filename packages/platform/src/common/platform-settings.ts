@@ -103,8 +103,14 @@ export interface PlatformSettingDescriptor {
   readonly value: string
   /** The value currently applied by the OS, when it differs from `value`. */
   readonly appliedValue?: string
+  /** The value a restart would apply. Defaults to `appliedValue`, then `value`.
+   *  Display mode needs it because its `appliedValue` is the running mode until
+   *  the relaunch, while the saved selection is what the restart will use. */
+  readonly restartValue?: string
   readonly options: readonly PlatformSettingOption[]
   readonly availability: PlatformSettingAvailability
+  /** Button label while disabled, explaining why, e.g. "Restart required". */
+  readonly disabledLabelKey?: string
   readonly hintKey?: string
   readonly hintParams?: Readonly<Record<string, string>>
   /** Inline notices rendered directly beneath this selector. */
@@ -154,12 +160,13 @@ export function findPlatformSetting(view: PlatformSettingsView, id: string): Pla
   return null
 }
 
-/** What a restart would actually change. Compare applied values, not the raw
- *  selector: `Auto (Generic layer shell)` and `Generic layer shell` resolve to
- *  the same applied backend, so switching between them changes nothing at
- *  runtime and must not show a restart banner. */
-function platformAppliedValue(setting: PlatformSettingDescriptor): string {
-  return setting.appliedValue ?? setting.value
+/** What a restart would actually change. Uses the restart value when a setting
+ *  has one (display mode), otherwise the applied value: `Auto (Generic layer
+ *  shell)` and `Generic layer shell` resolve to the same applied backend, so
+ *  switching between them changes nothing at runtime and must not show a
+ *  restart banner. */
+function platformRestartValue(setting: PlatformSettingDescriptor): string {
+  return setting.restartValue ?? setting.appliedValue ?? setting.value
 }
 
 /** Capture only user-changeable restart knobs; an explicit launch flag already
@@ -169,7 +176,7 @@ export function capturePlatformStartupValues(view: PlatformSettingsView): Record
   for (const section of view.sections) {
     for (const setting of section.settings) {
       if (setting.requiresRestart && setting.availability === 'available') {
-        values[setting.id] = platformAppliedValue(setting)
+        values[setting.id] = platformRestartValue(setting)
       }
     }
   }
@@ -184,7 +191,7 @@ export function platformRestartRequired(
     for (const setting of section.settings) {
       if (!setting.requiresRestart || setting.availability !== 'available') continue
       const startup = startupValues[setting.id]
-      if (startup !== undefined && startup !== platformAppliedValue(setting)) return true
+      if (startup !== undefined && startup !== platformRestartValue(setting)) return true
     }
   }
   return false

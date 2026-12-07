@@ -99,6 +99,7 @@ function view(
             value: 'auto',
             options: [],
             availability: 'disabled',
+            disabledLabelKey: 'settings_linux_restart_required',
             hintKey: 'settings_linux_unavailable_hint',
           },
         ],
@@ -171,7 +172,7 @@ describe('PlatformTab', () => {
     const gameValue = screen.getByLabelText('PoE display mode').closest('section')?.querySelector('.value')
     expect(gameValue).toHaveTextContent("Follow Scalpel's mode")
     expect((screen.getByLabelText('Input backend') as HTMLSelectElement).disabled).toBe(true)
-    expect(screen.queryByText(/Restart required/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Restart required' })).toBeDisabled()
     expect(screen.queryByText(/Scalpel is running on X11/)).toBeNull()
 
     fireEvent.change(screen.getByLabelText('PoE display mode'), { target: { value: 'x11' } })
@@ -266,7 +267,6 @@ describe('PlatformTab', () => {
     renderTab()
 
     await waitFor(() => expect(screen.getByText(/Scalpel is running on X11/)).toBeInTheDocument())
-    expect(screen.queryByText(/Restart required/)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Switch Scalpel to Wayland' }))
     await waitFor(() =>

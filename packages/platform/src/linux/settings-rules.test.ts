@@ -34,6 +34,7 @@ const facts = (overrides: Partial<LinuxSettingsFacts> = {}): LinuxSettingsFacts 
   desktopSupportsLayerShell: false,
   desktopGeometryApproximate: false,
   xwaylandAvailable: true,
+  waylandSessionAvailable: true,
   evdevReadable: true,
   ydotoolAvailable: true,
   wtypeAvailable: true,
@@ -227,6 +228,15 @@ describe('Linux settings rules', () => {
 
     const supported = evaluateLinuxSettingsRules(facts({ nativeWayland: true, desktopSupportsLayerShell: true }))
     expect(supported.noticesBySetting.desktopEnvironment).toBeUndefined()
+  })
+
+  it('warns when Wayland is selected without a Wayland session', () => {
+    const unavailable = evaluateLinuxSettingsRules(
+      facts({ displayModeSelected: 'wayland', waylandSessionAvailable: false }),
+    )
+    expect(unavailable.noticesBySetting.displayMode?.map((notice) => notice.messageKey)).toContain(
+      'settings_linux_display_wayland_unavailable',
+    )
   })
 
   it('copies live facts into message params without translating them', () => {

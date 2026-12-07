@@ -67,6 +67,36 @@ describe('platformBanners', () => {
     expect(platformBanners(view, { displayMode: 'wayland' })).toEqual([])
   })
 
+  it('uses the restart value while the applied value is still the old one', () => {
+    const displayView = (saved: string): PlatformSettingsView => ({
+      available: true,
+      restartNoticeKey: 'settings_linux_restart_notice',
+      sections: [
+        {
+          id: 'display',
+          settings: [
+            {
+              id: PLATFORM_SETTING_IDS.displayMode,
+              labelKey: 'settings_linux_heading',
+              value: saved,
+              appliedValue: 'x11',
+              restartValue: saved,
+              options: [],
+              availability: 'available',
+              requiresRestart: true,
+            },
+          ],
+        },
+      ],
+    })
+
+    const startup = capturePlatformStartupValues(displayView('x11'))
+    expect(startup[PLATFORM_SETTING_IDS.displayMode]).toBe('x11')
+    expect(platformBanners(displayView('wayland'), startup)).toHaveLength(1)
+    // Reverting clears the banner although appliedValue never changed.
+    expect(platformBanners(displayView('x11'), startup)).toEqual([])
+  })
+
   it('does not prompt when an explicit choice resolves to the same applied value as Auto', () => {
     const setting = (value: string): PlatformSettingDescriptor => ({
       id: PLATFORM_SETTING_IDS.windowingMode,

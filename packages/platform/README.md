@@ -112,8 +112,21 @@ uses the overlay host's keyboard (virtual keyboard or uinput) and does not
 silently fall back to uIOhook. Clipboard `native` is the explicit Electron
 opt-out.
 
-The compatibility matrix in `settings-rules-map.ts` warns when a selection
-cannot work on the running session:
+Selectors only offer values the **running** display server can apply. X11 hides
+layer-shell and the Wayland-only input/clipboard/portal backends; native Wayland
+hides uiohook and Electron shortcuts, and hides `x11` windowing when no X server
+is available. A stored value that no longer applies reads as `Auto`; the
+renderer cannot write a hidden option because the host validates against the
+live descriptor.
+
+While a display-mode change is pending and reachable, the input, clipboard and
+shortcut selectors are disabled and their button reads `Restart required` until
+the restart; reverting the display selection unlocks them immediately. A display
+mode the session cannot reach (Wayland without `WAYLAND_DISPLAY`, X11 without
+`DISPLAY`) is warned about instead of locking the backends.
+
+The compatibility matrix in `settings-rules-map.ts` remains the backstop for
+stored/legacy values and still explains missing tools:
 
 | Selection | Requires |
 | --- | --- |
@@ -191,7 +204,10 @@ Combos go through `InputHook.injectCombo` so batched injections stay ordered.
 Exactly one shortcut backend owns an accelerator: Electron `globalShortcut`,
 native/standalone evdev, or the GlobalShortcuts portal. `platformShortcuts` is
 the neutral delegate (Electron on non-Linux), resolving the implementation per
-call.
+call. GNOME 48 and newer implement the GlobalShortcuts portal (GNOME 46 and
+older do not); the client uses the public portal plus
+`org.freedesktop.host.portal.Registry`, so the settings warning reflects a real
+bind failure rather than a desktop-name guess.
 
 Clipboard Auto prefers the compositor's data-control selection, then
 `wl-copy`/`wl-paste`, then Electron; X11 keeps Electron. Destructuring

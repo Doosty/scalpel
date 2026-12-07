@@ -96,6 +96,7 @@ export function PlatformTab({ settings, update, onError }: Props): JSX.Element {
           value={setting.value}
           options={options}
           disabled={setting.availability !== 'available'}
+          buttonLabel={setting.disabledLabelKey ? platformMessage(setting.disabledLabelKey) : undefined}
           onChange={(value) => void write(setting.id, value, setting.errorKey)}
         />
         {setting.hintKey && (

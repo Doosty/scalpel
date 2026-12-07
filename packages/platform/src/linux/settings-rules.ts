@@ -39,6 +39,7 @@ export type LinuxSettingsFactKey =
   | 'desktopSupportsLayerShell'
   | 'desktopGeometryApproximate'
   | 'xwaylandAvailable'
+  | 'waylandSessionAvailable'
   | 'evdevReadable'
   | 'ydotoolAvailable'
   | 'wtypeAvailable'
@@ -77,6 +78,8 @@ export interface LinuxSettingsFacts {
   readonly desktopGeometryApproximate: boolean
   /** An X server (XWayland on native Wayland) can host the X11 overlay. */
   readonly xwaylandAvailable: boolean
+  /** A Wayland session exists to switch to. */
+  readonly waylandSessionAvailable: boolean
   readonly evdevReadable: boolean
   readonly ydotoolAvailable: boolean
   readonly wtypeAvailable: boolean

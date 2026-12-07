@@ -294,6 +294,15 @@ const STATE_RULES: readonly LinuxSettingsNoticeRule[] = [
       tone: 'warn',
     },
   },
+  {
+    id: 'wayland-session-unavailable',
+    when: { displayModeSelected: ['wayland'], waylandSessionAvailable: [false] },
+    settingId: 'displayMode',
+    notice: {
+      messageKey: 'settings_linux_display_wayland_unavailable',
+      tone: 'warn',
+    },
+  },
 ]
 
 /** Add/edit compatibility entries in the matrix above. The evaluator in
