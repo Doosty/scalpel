@@ -106,6 +106,15 @@ const STATE_RULES: readonly LinuxSettingsNoticeRule[] = [
     },
   },
   {
+    id: 'game-mode-detection-unavailable',
+    when: { gameModeDetectionAvailable: [false], waylandSessionAvailable: [true] },
+    settingId: 'gameDisplayMode',
+    notice: {
+      messageKey: 'settings_linux_game_mode_detection_unavailable',
+      tone: 'info',
+    },
+  },
+  {
     id: 'desktop-geometry-approximate',
     when: { desktopGeometryApproximate: [true] },
     settingId: 'desktopEnvironment',

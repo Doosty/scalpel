@@ -207,7 +207,7 @@ describe('linuxSettingsView', () => {
     expect(noticeKeys(pending)).toEqual([])
 
     const detecting = linuxSettingsView({
-      env: env(),
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }),
       displayMode: 'x11',
       gameDisplayMode: 'detect',
     }).sections[0].settings[1]
@@ -217,7 +217,7 @@ describe('linuxSettingsView', () => {
     expect(noticeKeys(detecting)).toEqual([])
 
     const detected = linuxSettingsView({
-      env: env(),
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }),
       displayMode: 'x11',
       detectedGameMode: 'wayland',
       gameDisplayMode: 'detect',
@@ -238,7 +238,7 @@ describe('linuxSettingsView', () => {
 
     // An explicit launch flag is authoritative for the selector and Auto.
     const explicitWayland = linuxSettingsView({
-      env: env({}, ['scalpel', '--ozone-platform=wayland']),
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }, ['scalpel', '--ozone-platform=wayland']),
       displayMode: 'x11',
       detectedGameMode: 'wayland',
     }).sections[0].settings[1]
@@ -255,9 +255,43 @@ describe('linuxSettingsView', () => {
     expect(noticeKeys(explicitX11)).toEqual([])
   })
 
+  it('offers Detect only where a pre-attach game-mode probe exists', () => {
+    const generic = linuxSettingsView({
+      env: env({ WAYLAND_DISPLAY: 'wayland-1' }),
+      displayMode: 'wayland',
+    }).sections[0].settings[1]
+    expect(generic.options.map((option) => option.id)).toEqual(['auto', 'x11', 'wayland'])
+    expect(noticeKeys(generic)).toEqual(['settings_linux_game_mode_detection_unavailable'])
+
+    const storedDetect = linuxSettingsView({
+      env: env({ WAYLAND_DISPLAY: 'wayland-1' }),
+      displayMode: 'wayland',
+      gameDisplayMode: 'detect',
+    }).sections[0].settings[1]
+    expect(storedDetect.value).toBe('auto')
+
+    const hyprland = linuxSettingsView({
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }),
+      displayMode: 'wayland',
+    }).sections[0].settings[1]
+    expect(hyprland.options.map((option) => option.id)).toEqual(['auto', 'detect', 'x11', 'wayland'])
+    expect(noticeKeys(hyprland)).toEqual([])
+
+    // X11-only sessions have no Wayland game to detect, so no notice either.
+    const x11Only = linuxSettingsView({
+      env: env({ DISPLAY: ':0', XDG_CURRENT_DESKTOP: 'XFCE' }),
+      displayMode: 'x11',
+    }).sections[0].settings[1]
+    expect(x11Only.options.map((option) => option.id)).toEqual(['auto', 'x11', 'wayland'])
+    expect(noticeKeys(x11Only)).toEqual([])
+  })
+
   it('uses a managed Ozone flag without locking the selector', () => {
     const settings = linuxSettingsView({
-      env: env({ [MANAGED_OZONE_ENV]: '1' }, ['scalpel', '--ozone-platform=wayland']),
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc', [MANAGED_OZONE_ENV]: '1' }, [
+        'scalpel',
+        '--ozone-platform=wayland',
+      ]),
       displayMode: 'wayland',
       detectedGameMode: 'wayland',
     }).sections[0].settings
@@ -269,7 +303,7 @@ describe('linuxSettingsView', () => {
 
   it('shows the game-mode warning without a display switch action while the mode is pending', () => {
     const view = linuxSettingsView({
-      env: env({ [MANAGED_OZONE_ENV]: '1' }, ['scalpel', '--ozone-platform=x11']),
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc', [MANAGED_OZONE_ENV]: '1' }, ['scalpel', '--ozone-platform=x11']),
       displayMode: 'wayland',
       detectedGameMode: 'wayland',
       gameDisplayMode: 'detect',
@@ -298,7 +332,7 @@ describe('linuxSettingsView', () => {
 
   it('does not offer the display switch action when a launch flag controls the mode', () => {
     const game = linuxSettingsView({
-      env: env({}, ['scalpel', '--ozone-platform=x11']),
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }, ['scalpel', '--ozone-platform=x11']),
       detectedGameMode: 'wayland',
       gameDisplayMode: 'detect',
     }).sections[0].settings[1]
@@ -437,7 +471,7 @@ describe('linuxSettingsView', () => {
   it('uses the live tracker game mode when no compositor probe result is supplied', () => {
     reportLinuxGameDisplayMode('wayland', 'umbriel')
     const game = linuxSettingsView({
-      env: env(),
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }),
       displayMode: 'x11',
       gameDisplayMode: 'detect',
     }).sections[0].settings[1]
@@ -450,7 +484,7 @@ describe('linuxSettingsView', () => {
   it('waits instead of trusting X11 geometry as a game mode on native Wayland', () => {
     reportLinuxGameDisplayMode('x11', 'x11-geometry')
     const game = linuxSettingsView({
-      env: env({}, ['scalpel', '--ozone-platform=wayland']),
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }, ['scalpel', '--ozone-platform=wayland']),
       nativeWayland: true,
       displayMode: 'wayland',
       gameDisplayMode: 'detect',

@@ -43,6 +43,7 @@ export type LinuxSettingsFactKey =
   | 'displayModeSelected'
   | 'displayLocked'
   | 'gameModeMismatch'
+  | 'gameModeDetectionAvailable'
 
 export type LinuxSettingsFactValue = string | boolean
 
@@ -81,6 +82,8 @@ export interface LinuxSettingsFacts {
   readonly wlClipboardAvailable?: boolean
   readonly displayLocked: boolean
   readonly gameModeMismatch: boolean
+  /** The desktop has a pre-attach probe for the game's display mode. */
+  readonly gameModeDetectionAvailable: boolean
 }
 
 /** Values in a field are OR; different fields are AND. `not` is an AND-exclusion

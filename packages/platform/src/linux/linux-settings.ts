@@ -41,7 +41,7 @@ import {
 } from './common/global-shortcuts'
 import { nativeOverlayActive, nativeOverlayServices } from './common/native-overlay'
 import { cachedWaylandClipboardTools } from './common/wayland/clipboard'
-import { linuxDesktopHasExactGeometry } from './desktops'
+import { linuxDesktopCanDetectGameMode, linuxDesktopHasExactGeometry } from './desktops'
 import {
   evaluateLinuxSettingsRules,
   linuxDesktopDefaults,
@@ -230,8 +230,16 @@ interface GameModeResolution {
   readonly displayLocked: boolean
 }
 
-function gameModeResolution(input: LinuxSettingsInput, env: PlatformEnv, nativeWayland: boolean): GameModeResolution {
-  const preference = toLinuxGameDisplayModePreference(input.gameDisplayMode)
+function gameModeResolution(
+  input: LinuxSettingsInput,
+  env: PlatformEnv,
+  nativeWayland: boolean,
+  detectionAvailable: boolean,
+): GameModeResolution {
+  const stored = toLinuxGameDisplayModePreference(input.gameDisplayMode)
+  // Do not keep a Detect selection on a desktop that cannot answer before the
+  // game attaches; it would show "waiting..." forever.
+  const preference = stored === 'detect' && !detectionAvailable ? 'auto' : stored
   // Native trackers push the authoritative live mode. On native Wayland, X11
   // geometry can belong to a launcher borrowing the game title, so only
   // identity-checked compositor sources count as a confident detection.
@@ -313,7 +321,11 @@ function displaySetting(
   }
 }
 
-function gameModeSetting(game: GameModeResolution, rules: LinuxSettingsRulesResult): PlatformSettingDescriptor {
+function gameModeSetting(
+  game: GameModeResolution,
+  rules: LinuxSettingsRulesResult,
+  detectionAvailable: boolean,
+): PlatformSettingDescriptor {
   return {
     id: LINUX_SETTING_IDS.gameDisplayMode,
     labelKey: 'settings_linux_game_mode_heading',
@@ -325,12 +337,18 @@ function gameModeSetting(game: GameModeResolution, rules: LinuxSettingsRulesResu
         labelKey: 'settings_linux_game_mode_auto_scalpel',
         hintKey: 'settings_linux_game_mode_auto_hint',
       },
-      {
-        id: 'detect',
-        labelKey: 'settings_linux_game_mode_detect',
-        hintKey: 'settings_linux_game_mode_detect_hint',
-        effectiveLabelKey: game.detected ? GAME_LABEL_KEYS[game.detected] : 'settings_linux_game_mode_waiting',
-      },
+      // Only offer Detect where a pre-attach probe exists; otherwise it would
+      // sit on "waiting..." forever.
+      ...(detectionAvailable
+        ? [
+            {
+              id: 'detect',
+              labelKey: 'settings_linux_game_mode_detect',
+              hintKey: 'settings_linux_game_mode_detect_hint',
+              effectiveLabelKey: game.detected ? GAME_LABEL_KEYS[game.detected] : 'settings_linux_game_mode_waiting',
+            },
+          ]
+        : []),
       { id: 'x11', labelKey: GAME_LABEL_KEYS.x11, hintKey: 'settings_linux_game_mode_x11_hint' },
       { id: 'wayland', labelKey: GAME_LABEL_KEYS.wayland, hintKey: 'settings_linux_game_mode_wayland_hint' },
     ],
@@ -551,8 +569,9 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
   // Capability and compatibility facts follow the display server this process
   // is actually running, not a saved-but-not-yet-applied display preference.
   const activeDisplayMode: LinuxDisplayMode = nativeWayland ? 'wayland' : 'x11'
-  const game = gameModeResolution(input, env, nativeWayland)
   const desktop = desktopResolution(input, env)
+  const gameModeDetectionAvailable = linuxDesktopCanDetectGameMode(desktop.resolved)
+  const game = gameModeResolution(input, env, nativeWayland, gameModeDetectionAvailable)
   const nativeOverlay = nativeOverlayActive()
   const compositorClipboardAvailable = nativeWayland && linuxCompositorClipboardAvailable()
   const capability = input.layerShellCapability ?? defaultLinuxLayerShellCapability()
@@ -678,12 +697,16 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
     wlClipboardAvailable,
     displayLocked: game.displayLocked,
     gameModeMismatch: game.mismatch,
+    gameModeDetectionAvailable,
   }
   const rules = evaluateLinuxSettingsRules(facts)
 
   const primary: PlatformSettingsSection = {
     id: 'display',
-    settings: [displaySetting(input, env, rules, activeDisplayMode), gameModeSetting(game, rules)],
+    settings: [
+      displaySetting(input, env, rules, activeDisplayMode),
+      gameModeSetting(game, rules, gameModeDetectionAvailable),
+    ],
   }
 
   const advanced: PlatformSettingsSection = {

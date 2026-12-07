@@ -91,6 +91,13 @@ export function linuxDesktopHasExactGeometry(desktop?: ConcreteLinuxDesktopPrefe
   return linuxDesktopAdapter(desktop).exactGeometry === true
 }
 
+/** True when the profile has a pre-attach game-mode probe. Geometry providers
+ *  that only reveal the mode after the game attaches are not counted: the
+ *  Detect option is for the window before attach. */
+export function linuxDesktopCanDetectGameMode(desktop?: ConcreteLinuxDesktopPreference): boolean {
+  return typeof linuxDesktopAdapter(desktop).detectGameMode === 'function'
+}
+
 /** Detected-only keys intentionally absent here have no compositor probe. */
 const DETECTED_ADAPTERS: Partial<Record<DesktopEnvironment, ConcreteLinuxDesktopPreference>> = {
   kde: 'kde-plasma',

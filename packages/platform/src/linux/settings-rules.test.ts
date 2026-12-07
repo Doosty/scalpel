@@ -43,6 +43,7 @@ const facts = (overrides: Partial<LinuxSettingsFacts> = {}): LinuxSettingsFacts 
   wlClipboardAvailable: true,
   displayLocked: false,
   gameModeMismatch: false,
+  gameModeDetectionAvailable: true,
   ...overrides,
 })
 
@@ -227,6 +228,20 @@ describe('Linux settings rules', () => {
 
     const supported = evaluateLinuxSettingsRules(facts({ nativeWayland: true, desktopSupportsLayerShell: true }))
     expect(supported.noticesBySetting.desktopEnvironment).toBeUndefined()
+  })
+
+  it('explains when game-mode detection is unavailable on a Wayland session', () => {
+    const unavailable = evaluateLinuxSettingsRules(
+      facts({ gameModeDetectionAvailable: false, waylandSessionAvailable: true }),
+    )
+    expect(unavailable.noticesBySetting.gameDisplayMode?.map((notice) => notice.messageKey)).toEqual([
+      'settings_linux_game_mode_detection_unavailable',
+    ])
+
+    const x11Only = evaluateLinuxSettingsRules(
+      facts({ gameModeDetectionAvailable: false, waylandSessionAvailable: false }),
+    )
+    expect(x11Only.noticesBySetting.gameDisplayMode).toBeUndefined()
   })
 
   it('warns when Wayland is selected without a Wayland session', () => {
