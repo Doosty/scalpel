@@ -81,13 +81,18 @@ export function startPlatform(env: PlatformEnv, preferences: PlatformPreferences
   setLinuxClipboardBackend(preferences.clipboardBackend)
   setLinuxShortcutBackend(preferences.shortcutBackend)
   startNativeWaylandSupport(env, preferences)
-  if (isNativeWayland(env.argv)) {
-    // One-shot, non-blocking detection for the settings view. Rebuilding the
-    // view must never spawn a tool synchronously; installing one requires a
-    // restart, which re-runs these.
-    void warmInjectionToolCache()
-    void warmWaylandClipboardTools()
-  }
+  // One-shot, non-blocking detection for the settings view. Rebuilding the
+  // view must never spawn a tool synchronously; installing one requires a
+  // restart, which re-runs these.
+  void warmLinuxToolCaches(env)
+}
+
+/** Resolves when the native-Wayland tool probes have populated their caches.
+ *  The host uses it to push one settings refresh so `Auto (detecting...)`
+ *  cannot remain stale after the async probe finishes. */
+export function warmLinuxToolCaches(env: PlatformEnv = currentEnv()): Promise<void> {
+  if (!isNativeWayland(env.argv)) return Promise.resolve()
+  return Promise.all([warmInjectionToolCache(), warmWaylandClipboardTools()]).then(() => undefined)
 }
 
 /** Applies a preference changed while running. Display mode, windowing and the

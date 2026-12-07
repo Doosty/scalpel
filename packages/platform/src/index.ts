@@ -5,6 +5,7 @@ export {
   preparePlatformLaunch,
   restartPlatformArgs,
   startPlatform,
+  warmLinuxToolCaches,
 } from './boot'
 export type { PlatformPreferences } from './boot'
 export {

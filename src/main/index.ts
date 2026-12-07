@@ -46,6 +46,7 @@ import {
   setGameTitleOverrides,
   preparePlatformLaunch,
   startPlatform,
+  warmLinuxToolCaches,
   restartPlatformArgs,
   setBreadcrumbReporter,
   setDiagnosticReporter,
@@ -59,7 +60,7 @@ import {
   setWindowInputFocused,
 } from './overlay'
 import { createAppWindow, showAppWindow, getAppWindow } from './app-window'
-import { installPlatformSettingsBroadcast } from './platform-settings-broadcast'
+import { installPlatformSettingsBroadcast, notifyPlatformSettings } from './platform-settings-broadcast'
 import {
   startHotkeyListener,
   setHotkey,
@@ -294,6 +295,9 @@ startPlatform(currentEnv(), readPlatformPreferences(store))
 // detection and the recent-window list are the only parts of the view that
 // change without a setting write.
 installPlatformSettingsBroadcast()
+// The boot tool probes are async; push one refresh when they settle so
+// "Auto (detecting...)" cannot stay on screen.
+void warmLinuxToolCaches().then(notifyPlatformSettings)
 // Input listeners resolve the platform backend on first use, so they must be
 // installed only after native Wayland support has registered its backend.
 installWindowingInputListeners()
