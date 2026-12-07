@@ -20,7 +20,6 @@ function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(join(SRC, dir), { withFileTypes: true })) {
     const rel = dir ? `${dir}/${entry.name}` : entry.name
     if (entry.isDirectory()) {
-      if (entry.name === '.inactive-old') continue
       walk(rel, out)
     } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') && !entry.name.endsWith('.d.ts')) {
       out.push(rel)

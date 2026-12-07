@@ -8,8 +8,6 @@ only contributes the compositor-specific pieces:
 - `game-mode.ts` — the settings PoE XWayland/native-Wayland probe.
 - `x11-overlay.ts` — compositor-side decoration for Scalpel's X11/XWayland
   overlay fallback.
-- `.inactive-old/` — the archived pre-layer-shell XWayland backend. Nothing in
-  it is imported, built, tested or linted.
 
 ## X11/XWayland overlay styling
 

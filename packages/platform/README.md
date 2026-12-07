@@ -12,9 +12,10 @@ packages/platform/src/
   platform.ts                lazy router; one backend per process, exposed as platform()
   select.ts                  OS/desktop detection and backend selection
   boot.ts                    Ozone launch/restart args and Electron defaults
-  types.ts                   OS-neutral contracts (Backend, Traits, InputHook, ...)
+  types.ts                   process/backend contracts (Backend, Traits, InputHook, ...)
   overlay-window-backend.ts  electron-overlay-window backend + per-OS helpers
-  common/                    OS-neutral mechanisms; never imports linux/ or ms-windows/
+  common/                    shared mechanisms; never imports linux/ or ms-windows/
+                             (the settings contract it hosts is currently Linux-shaped)
   linux/
     linux-settings.ts        Platform settings descriptors, defaults and notices
     settings-rules*.ts       editable defaults + compatibility rules
@@ -250,11 +251,11 @@ Electron, and on Linux force-rebuild patched uiohook and build
 Layer-shell uses a separate host executable because Electron already links its
 own Wayland client. Building it needs `wayland-scanner` plus
 `wayland-client`/`wayland-cursor`/`xkbcommon` dev packages. Releases ship it in
-`app.asar.unpacked`; if it cannot be built, native Wayland falls back to X11.
+`app.asar.unpacked`; if it cannot be built, native Wayland falls back to a
+regular window.
 
-Temporary dependency for this branch: `electron-overlay-window` is pinned to a
-fork build and `patches/electron-overlay-window+4.1.0.patch` adds the
-layer-shell tracker types. Upstreaming that host change is the remaining
+Temporary dependency: `electron-overlay-window` is pinned to a fork build that
+ships the layer-shell host. Upstreaming that host change is the remaining
 external dependency.
 
 ## Known limitations
@@ -265,8 +266,7 @@ external dependency.
   geometry and XWayland mode probes; there is no bespoke XWayland overlay
   backend anymore. Its X11 fallback also applies `no_blur`/decoration
   properties to Scalpel's transparent overlay automatically, so no local
-  Hyprland window rules are required. The previous backend remains archived
-  under `linux/desktops/hyprland/.inactive-old/` for reference.
+  Hyprland window rules are required.
 - GNOME, XFCE and other non-layer-shell desktops use X11/XWayland or
   regular-window mode; they do not get the native overlay. COSMIC does expose
   layer-shell and foreign-toplevel, so it uses the generic layer-shell path, but
