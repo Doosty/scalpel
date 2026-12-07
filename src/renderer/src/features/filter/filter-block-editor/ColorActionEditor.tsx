@@ -192,8 +192,9 @@ export function ColorActionEditor({
           const pos = getPopoverPos()
           return createPortal(
             <>
-              <div className="fixed inset-0 z-[9998]" onClick={() => setOpen(false)} />
+              <div data-overlay-input="" className="fixed inset-0 z-[9998]" onClick={() => setOpen(false)} />
               <div
+                data-overlay-input=""
                 className="fixed -translate-x-1/2 -translate-y-full z-[9999] bg-bg-card border border-border rounded-md p-2 shadow-[0_4px_16px_rgba(0,0,0,0.5)]"
                 style={{ left: pos.left, top: pos.top }}
               >

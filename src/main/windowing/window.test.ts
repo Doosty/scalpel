@@ -28,6 +28,7 @@ vi.mock('../game-state', () => ({ getPoeVersion: () => 2 }))
 vi.mock('electron', () => ({
   BrowserWindow: class extends EventEmitter {
     visible = false
+    webContents = { send: vi.fn(), on: vi.fn() }
     constructor(options: unknown) {
       super()
       mock.construct(options)

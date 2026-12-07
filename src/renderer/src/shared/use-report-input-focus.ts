@@ -41,20 +41,26 @@ export function useReportInputFocus(): void {
       if (el.tagName === 'TEXTAREA') return true
       return (el as HTMLElement).isContentEditable === true
     }
+    // Layer-shell overlays render offscreen: Blink reports the page as
+    // unfocused even while the surface owns the keyboard, so the preload
+    // carries the real state. Null means a normal window.
+    const windowFocused = (): boolean => window.api.overlayHasKeyboardFocus() ?? document.hasFocus()
     let last = false
     const update = (): void => {
-      const next = document.hasFocus() && isEditable(document.activeElement)
+      const next = windowFocused() && isEditable(document.activeElement)
       if (next !== last) {
         last = next
         window.api.setOverlayInputFocused(next)
       }
     }
+    const offKeyboardFocus = window.api.onOverlayKeyboardFocus(update)
     update()
     document.addEventListener('focusin', update)
     document.addEventListener('focusout', update)
     window.addEventListener('blur', update)
     window.addEventListener('focus', update)
     return () => {
+      offKeyboardFocus()
       document.removeEventListener('focusin', update)
       document.removeEventListener('focusout', update)
       window.removeEventListener('blur', update)

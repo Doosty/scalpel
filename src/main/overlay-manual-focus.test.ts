@@ -13,7 +13,6 @@ const mock = vi.hoisted(() => ({
   pointer: { x: 150, y: 150 },
   secondary: null as any,
   dismiss: vi.fn(() => true),
-  compositorFocus: true,
   overlayFocused: true,
 }))
 vi.mock('electron', () => ({
@@ -23,7 +22,7 @@ vi.mock('electron', () => ({
     }
     setIgnoreMouseEvents = mock.ignore
     getBounds = () => ({ x: 0, y: 0, width: 1000, height: 800 })
-    webContents = { send: vi.fn(), id: 1 }
+    webContents = { send: vi.fn(), id: 1, on: vi.fn() }
     on = vi.fn()
     loadFile = vi.fn()
     setAlwaysOnTop = vi.fn()

@@ -91,12 +91,12 @@ export function ContextMenu({
 
   return (
     // Overlay windows hit-test click-through against reported panel rects. Menus
-    // portal to document.body (outside those rects), so they self-tag here and the
-    // overlay's rect poll picks them up - otherwise a menu jutting past the panel
-    // edge would be click-through to the game.
+    // portal to document.body (outside those rects), so they self-tag here and
+    // the overlay's rect poll picks them up - otherwise a menu jutting past the
+    // panel edge would be click-through to the game.
     <div
       ref={ref}
-      data-context-menu=""
+      data-overlay-input=""
       className={`${positioning} ${MENU_CHROME} p-1 flex flex-col gap-px text-text z-[200] min-w-[140px]`}
       // Inline borderRadius wins over the Tailwind class in MENU_CHROME so
       // we don't need a hard-coded override class.

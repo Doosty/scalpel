@@ -24,6 +24,18 @@ import type {
   Zone,
 } from '@shared/types'
 import type { BoardLibrary, BoardSnapshot, BoardState } from '@shared/whiteboard-types'
+import { installLayerShellCompat, layerSurfaceHasFocus, onLayerSurfaceFocus } from './layer-shell-compat'
+
+// Layer-shell overlays render offscreen; the backend adds these flags so the
+// page gets native-select and focus behaviour back. See layer-shell-compat.ts.
+if (process.argv.includes('--scalpel-layer-compat')) {
+  try {
+    installLayerShellCompat({ selects: process.argv.includes('--scalpel-layer-select') })
+  } catch (error) {
+    // A compatibility shim must never take the whole preload down.
+    console.warn('[layer-shell-compat] install failed:', error)
+  }
+}
 
 export const api = {
   // Manifest
@@ -259,6 +271,11 @@ export const api = {
   suspendInputHook: (): Promise<void> => ipcRenderer.invoke('screen-pick:suspend-hook'),
   resumeInputHook: (): Promise<void> => ipcRenderer.invoke('screen-pick:resume-hook'),
   setOverlayInputFocused: (focused: boolean): void => ipcRenderer.send('overlay-input-focused', focused),
+  /** Whether the layer surface currently owns seat keyboard focus. Null when
+   *  this window is not an offscreen layer surface, so callers fall back to
+   *  `document.hasFocus()`. */
+  overlayHasKeyboardFocus: (): boolean | null => layerSurfaceHasFocus(),
+  onOverlayKeyboardFocus: (cb: (focused: boolean) => void): (() => void) => onLayerSurfaceFocus(cb),
   reportRegex: (regex: string): void => ipcRenderer.send('report-regex', regex),
   refreshPrices: (): Promise<void> => ipcRenderer.invoke('refresh-prices'),
   recordPrefObservation: (sessionId: number, chips: Array<{ id: string; type: string; enabled: boolean }>): void =>

@@ -4,6 +4,7 @@ import type { Rect } from './snap-canvas'
 import { desktop, type OverlayInteraction } from '../desktop'
 import { getGameTitleForVariant, platform } from '@scalpel/platform'
 import { getPoeVersion } from '../game-state'
+import { forwardLayerKeyboardFocus } from '../overlay-keyboard-focus'
 
 interface CreateOptions {
   htmlEntry: string
@@ -35,6 +36,7 @@ export function createOverlayWindow({ htmlEntry, bounds, interaction }: CreateOp
     },
   })
   platform().windowTracker.adoptOverlay(win)
+  forwardLayerKeyboardFocus(win)
   // 'screen-saver' is the level the main overlay uses (set by electron-overlay-
   // window on attach). It sits above PoE, the taskbar, and other floating
   // windows, and lets the window's full bounds render including the taskbar

@@ -559,10 +559,11 @@ export default function App(): JSX.Element {
           height: tierSister.height,
         })
       }
-      // Context menus portal to document.body to escape the wrapper's transform,
-      // which also removes them from the rects above - collect them so an open
-      // menu stays clickable even where it juts past the panel edge.
-      for (const el of document.querySelectorAll('[data-context-menu]')) {
+      // Floating UI portals to document.body to escape the wrapper's
+      // transform, which also removes it from the rects above - collect it so
+      // an open menu, suggestion list or color picker stays clickable even
+      // where it juts past the panel edge.
+      for (const el of document.querySelectorAll('[data-overlay-input]')) {
         const r = el.getBoundingClientRect()
         if (r.width > 0 && r.height > 0) {
           rects.push({ left: r.left, top: r.top, width: r.width, height: r.height })

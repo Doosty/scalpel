@@ -122,6 +122,7 @@ export const IPC_CHANNELS = {
     SUSPEND_INPUT_HOOK: 'screen-pick:suspend-hook',
     RESUME_INPUT_HOOK: 'screen-pick:resume-hook',
     SET_INPUT_FOCUSED: 'overlay-input-focused',
+    KEYBOARD_FOCUS_EVENT: 'overlay-keyboard-focus',
     OVERLAY_DATA_EVENT: 'overlay-data',
     CURSOR_SIDE_EVENT: 'cursor-side',
     NO_FILTER_LOADED_EVENT: 'no-filter-loaded',

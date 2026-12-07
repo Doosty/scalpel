@@ -304,18 +304,18 @@ describe('radial menu section', () => {
     })
     const { container } = renderTab(settings)
     fireEvent.click(container.querySelector('button[title="Filter"]') as HTMLElement)
-    const panel = document.querySelector('[data-context-menu]')
+    const panel = document.querySelector('[data-overlay-input]')
     expect(panel).toBeTruthy()
 
     // The panel is fixed off a rect captured at open time, so it closes on scroll.
     // scroll doesn't bubble, so that listener is capture-phase on window - which
     // means it also sees the picker's own scrollable icon grid and must ignore it.
     fireEvent.scroll(panel?.querySelector('.grid') as HTMLElement)
-    expect(document.querySelector('[data-context-menu]')).toBeTruthy()
+    expect(document.querySelector('[data-overlay-input]')).toBeTruthy()
 
     // ...an outside scroll still closes it.
     fireEvent.scroll(container)
-    expect(document.querySelector('[data-context-menu]')).toBeNull()
+    expect(document.querySelector('[data-overlay-input]')).toBeNull()
   })
 
   it('keeps an unresolved action selected instead of silently showing another one', () => {

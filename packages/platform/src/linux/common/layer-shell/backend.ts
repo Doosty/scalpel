@@ -39,14 +39,15 @@ export interface LinuxLayerShellBackendOptions {
   support?: LinuxLayerShellSupport
   /** Desktop adapter resolved by boot. Absent means the generic wlr behavior. */
   adapter?: LinuxDesktopAdapter
-  /** Render in-page select popups. Requires the preload helper in the host. */
+  /** Replace native `<select>` menus, which offscreen windows cannot show,
+   *  with an in-page popup. Implemented by the host preload. */
   selectPopups?: boolean
   screencopy?: boolean
   cursorRefresh?: boolean
 }
 
 const DEFAULT_OPTIONS = {
-  selectPopups: false,
+  selectPopups: true,
   screencopy: true,
   cursorRefresh: true,
 }
@@ -171,7 +172,12 @@ export function initLinuxLayerShellBackend(options: LinuxLayerShellBackendOption
     const services: NativeOverlayServices = {
       id: backendId,
       webPreferences: LAYER_SHELL_WEB_PREFERENCES,
-      additionalArguments: settings.selectPopups ? ['--scalpel-layer-select'] : [],
+      additionalArguments: [
+        // Offscreen rendering suppresses focus events and native <select>
+        // menus; the preload replaces both.
+        '--scalpel-layer-compat',
+        ...(settings.selectPopups ? ['--scalpel-layer-select'] : []),
+      ],
       adoptWindow(win: BrowserWindow): void {
         adoptLayerWindow(win)
         const layer = getLayerWindow(win)

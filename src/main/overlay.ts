@@ -14,6 +14,7 @@ import {
   isAnyScalpelWindowFocused,
   isInsideAnySecondaryOverlay,
 } from './windowing'
+import { forwardLayerKeyboardFocus } from './overlay-keyboard-focus'
 import { getWhiteboardOverlay } from './whiteboard'
 import { POE_SIDEBAR_RATIO } from '@shared/poe-geometry'
 import { IPC_CHANNELS } from '@shared/contracts/ipc'
@@ -480,6 +481,7 @@ export function createOverlayWindow(version: 1 | 2 = 1, options?: CreateOverlayO
     },
   })
   windowTracker.adoptOverlay(overlayWindow)
+  forwardLayerKeyboardFocus(overlayWindow)
 
   if (process.env.ELECTRON_RENDERER_URL) {
     overlayWindow.loadURL(process.env.ELECTRON_RENDERER_URL)

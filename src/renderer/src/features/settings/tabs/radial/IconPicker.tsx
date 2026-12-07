@@ -15,10 +15,10 @@ const PANEL_MARGIN = 8
 /** Icon field for a radial slice: a button showing the slice's current icon that
  *  opens a searchable grid of the curated radial icon set.
  *
- *  The panel is portalled to <body> and tagged `data-context-menu` deliberately.
+ *  The panel is portalled to <body> and tagged `data-overlay-input` deliberately.
  *  The settings body scrolls (`overflow-y-auto`), so an in-flow popover would be
  *  clipped; and in the in-game overlay click-interactivity is rect-based - only
- *  the panel wrapper plus portalled `[data-context-menu]` rects are reported to
+ *  the panel wrapper plus portalled `[data-overlay-input]` rects are reported to
  *  the main process (see overlay/App.tsx), so an untagged popover's clicks fall
  *  through to the game. Same hook PresetColorPicker uses. */
 export function IconPicker({
@@ -116,7 +116,7 @@ export function IconPicker({
         createPortal(
           <div
             ref={panelRef}
-            data-context-menu=""
+            data-overlay-input=""
             className="fixed z-[9999] bg-bg-card border border-border rounded-md p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.5)] flex flex-col gap-1.5"
             style={{ left: panelPos.left, top: panelPos.top, width: PANEL_WIDTH }}
           >

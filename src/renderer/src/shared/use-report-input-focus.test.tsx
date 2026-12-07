@@ -12,7 +12,11 @@ function Harness({ children }: { children: React.ReactNode }): JSX.Element {
 
 beforeEach(() => {
   setOverlayInputFocused = vi.fn()
-  ;(window as unknown as { api: unknown }).api = { setOverlayInputFocused }
+  ;(window as unknown as { api: unknown }).api = {
+    setOverlayInputFocused,
+    overlayHasKeyboardFocus: (): boolean | null => null,
+    onOverlayKeyboardFocus: (): (() => void) => () => {},
+  }
 })
 
 afterEach(() => {
@@ -78,6 +82,41 @@ describe('useReportInputFocus', () => {
     hasFocus.mockReturnValue(true)
     act(() => window.dispatchEvent(new Event('focus')))
     expect(setOverlayInputFocused.mock.calls).toEqual([[true], [false], [true]])
+    hasFocus.mockRestore()
+  })
+
+  it('uses the layer-shell keyboard focus signal instead of document.hasFocus()', () => {
+    const listeners = new Set<(focused: boolean) => void>()
+    let keyboardFocused = false
+    ;(window as unknown as { api: unknown }).api = {
+      setOverlayInputFocused,
+      overlayHasKeyboardFocus: (): boolean | null => keyboardFocused,
+      onOverlayKeyboardFocus: (cb: (focused: boolean) => void): (() => void) => {
+        listeners.add(cb)
+        return () => listeners.delete(cb)
+      },
+    }
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    const { getByTestId } = render(
+      <Harness>
+        <input data-testid="text" type="text" />
+      </Harness>,
+    )
+
+    focus(getByTestId('text'))
+    expect(setOverlayInputFocused).not.toHaveBeenCalledWith(true)
+
+    keyboardFocused = true
+    act(() => {
+      for (const listener of listeners) listener(true)
+    })
+    expect(setOverlayInputFocused).toHaveBeenLastCalledWith(true)
+
+    keyboardFocused = false
+    act(() => {
+      for (const listener of listeners) listener(false)
+    })
+    expect(setOverlayInputFocused).toHaveBeenLastCalledWith(false)
     hasFocus.mockRestore()
   })
 })

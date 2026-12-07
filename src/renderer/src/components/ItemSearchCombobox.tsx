@@ -150,6 +150,7 @@ export function ItemSearchCombobox({ onPicked }: { onPicked?: () => void }): JSX
         createPortal(
           <div
             ref={menuRef}
+            data-overlay-input=""
             className="fixed bg-bg border border-border rounded overflow-hidden overflow-y-auto z-[9999]"
             style={{
               top: menuPos.top,
