@@ -1,15 +1,4 @@
-{
-  pkgs,
-  electronPkgs,
-}: let
-  # Prefer the new top-level attribute names (nixpkgs unstable) and fall back
-  # to the xorg set for the older electron pin (nixos-24.11). This avoids the
-  # "xorg package set has been deprecated" warnings on unstable.
-  getX = p: nixName: xorgName:
-    if builtins.hasAttr nixName p
-    then p.${nixName}
-    else p.xorg.${xorgName};
-
+{ pkgs }: let
   # Runtime libraries for the Electron window and the native addons.
   mkElectronLibs = p:
     with p; [
@@ -29,26 +18,25 @@
       libxkbcommon
       wayland
       expat
-      (getX p "libx11" "libX11")
-      (getX p "libxext" "libXext")
-      (getX p "libxfixes" "libXfixes")
-      (getX p "libxcomposite" "libXcomposite")
-      (getX p "libxdamage" "libXdamage")
-      (getX p "libxrandr" "libXrandr")
-      (getX p "libxcursor" "libXcursor")
-      (getX p "libxi" "libXi")
-      (getX p "libxinerama" "libXinerama")
-      (getX p "libxrender" "libXrender")
-      (getX p "libxscrnsaver" "libXScrnSaver")
-      (getX p "libxtst" "libXtst")
-      (getX p "libxt" "libXt")
-      (getX p "libxcb" "libxcb")
+      libx11
+      libxext
+      libxfixes
+      libxcomposite
+      libxdamage
+      libxrandr
+      libxcursor
+      libxi
+      libxinerama
+      libxrender
+      libxscrnsaver
+      libxtst
+      libxt
+      libxcb
       libglvnd
-    ]
-    ++ p.lib.optional (p ? libgbm) p.libgbm;
+      libgbm
+    ];
 
   electronLibs = mkElectronLibs pkgs;
-  electronRuntimeLibs = mkElectronLibs electronPkgs;
 
   # Headers for native addon rebuilds.
   nativeHeaders = with pkgs; [
@@ -70,30 +58,36 @@
   ];
 
   electronLibraryPath = pkgs.lib.makeLibraryPath electronLibs;
-  electronRuntimePath = electronPkgs.lib.makeLibraryPath electronRuntimeLibs;
+  electronRuntimePath = electronLibraryPath;
 
-  electronRuntime = pkgs.runCommand "scalpel-electron-${electronPkgs.electron_32.version}" {} ''
+  electronRuntime = pkgs.runCommand "scalpel-electron-${pkgs.electron.version}" {} ''
     mkdir -p $out/libexec/electron
-    cp ${electronPkgs.electron_32}/libexec/electron/.electron-wrapped $out/libexec/electron/electron
-    for entry in ${electronPkgs.electron_32}/libexec/electron/*; do
+    # Electron's nixpkgs layout changed: older wrappers expose the real binary
+    # as .electron-wrapped, current ones ship it as electron.
+    if [ -e ${pkgs.electron}/libexec/electron/.electron-wrapped ]; then
+      cp ${pkgs.electron}/libexec/electron/.electron-wrapped $out/libexec/electron/electron
+    else
+      cp ${pkgs.electron}/libexec/electron/electron $out/libexec/electron/electron
+    fi
+    for entry in ${pkgs.electron}/libexec/electron/*; do
       name=$(basename "$entry")
-      if [ "$name" = electron ]; then continue; fi
+      if [ "$name" = electron ] || [ "$name" = .electron-wrapped ]; then continue; fi
       ln -s "$entry" "$out/libexec/electron/$name"
     done
   '';
 
   gsettingsSchemas = pkgs.lib.concatStringsSep ":" (map (p: "${p}/share/gsettings-schemas/${p.name}") [
-    electronPkgs.gsettings-desktop-schemas
-    electronPkgs.gtk3
-    electronPkgs.gtk4
+    pkgs.gsettings-desktop-schemas
+    pkgs.gtk3
+    pkgs.gtk4
   ]);
 
   electronExec = pkgs.writeShellScriptBin "scalpel-electron" ''
     unset LD_LIBRARY_PATH
     export LD_LIBRARY_PATH="${electronRuntimePath}"
     export CHROME_DEVEL_SANDBOX="${electronRuntime}/libexec/electron/chrome-sandbox"
-    export GIO_EXTRA_MODULES="${electronPkgs.dconf.lib}/lib/gio/modules''${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}"
-    export GDK_PIXBUF_MODULE_FILE="${electronPkgs.librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
+    export GIO_EXTRA_MODULES="${pkgs.dconf.lib}/lib/gio/modules''${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}"
+    export GDK_PIXBUF_MODULE_FILE="${pkgs.librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
     export XDG_DATA_DIRS="${gsettingsSchemas}''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
     exec ${electronRuntime}/libexec/electron/electron "$@"
   '';
@@ -124,7 +118,7 @@
         electron_info="npm prebuilt (host loader)"
       else
         export ELECTRON_EXEC_PATH="${electronExec}/bin/scalpel-electron"
-        electron_info="nix ${electronPkgs.electron_32.version}"
+        electron_info="nix ${pkgs.electron.version}"
       fi
 
       echo

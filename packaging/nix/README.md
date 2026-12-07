@@ -72,10 +72,14 @@ nix build ./packaging/nix && ./result/bin/scalpel
 ```
 
 `SCALPEL_HOST_ELECTRON=1` opts into npm's prebuilt Electron + host loader.
+It currently crashes Chromium's GPU process with the main nixpkgs
+Electron/Mesa combination (npm Electron 32.3.3 against Mesa 26.3.1), so use
+the default Nix Electron until `package.json` moves to a matching version.
 
-The packaged app builds against the main nixpkgs Electron; the dev shell pins
-Electron 32.3.3 to match `package.json`. Native addons use N-API, so the split
-is intentional.
+The dev shell and the Nix package both use the main nixpkgs Electron (currently
+45.4.1), so the shell matches the packaged app and the host GPU driver.
+`package.json` still pins 32.3.3 for the npm workflow; native addons use N-API,
+so either version loads.
 
 ### Files
 
@@ -83,7 +87,7 @@ is intentional.
 - `default.nix` / `shell.nix` — non-flake entry points.
 - `package.nix` — the `buildNpmPackage` derivation.
 - `devshell.nix` — dev shell definition.
-- `npins/sources.json` — pinned nixpkgs + nixpkgs-electron.
+- `npins/sources.json` — pinned nixpkgs.
 - `update-hash.sh` — regenerates `npmDepsHash` after dependency changes.
 
 The `default.nix`/`shell.nix` files are adapters over `package.nix`/`devshell.nix`,
@@ -94,10 +98,7 @@ so one implementation serves flake and non-flake users.
 ```sh
 cd packaging/nix
 nix-shell -p npins --run "npins update"
-nix-shell -p npins --run "npins freeze nixpkgs-electron"
 ```
-
-`nixpkgs-electron` stays pinned to the last nixpkgs carrying Electron 32.3.3.
 
 ### Updating npmDepsHash
 

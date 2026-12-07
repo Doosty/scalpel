@@ -3,7 +3,7 @@
   pkgs,
   buildNpmPackage,
   nodejs_22,
-  electron ? (pkgs.electron_32 or pkgs.electron),
+  electron ? pkgs.electron,
   # Source tree override (the repo root by default). Named `source` rather than
   # `src` because pkgs.callPackage auto-fills `src` from nixpkgs.
   source ? ../..,

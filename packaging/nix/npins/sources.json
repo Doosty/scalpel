@@ -9,23 +9,9 @@
       },
       "branch": "nixos-unstable-small",
       "submodules": false,
-      "revision": "73c38e38fb74519300e45ff24029a6278f57e8af",
-      "url": "https://github.com/NixOS/nixpkgs/archive/73c38e38fb74519300e45ff24029a6278f57e8af.tar.gz",
-      "hash": "sha256-gRfzEXCAznJZBF7HrR5fcDW3ms7cpwQ3TcLKA2SB5aI="
-    },
-    "nixpkgs-electron": {
-      "type": "Git",
-      "repository": {
-        "type": "GitHub",
-        "owner": "NixOS",
-        "repo": "nixpkgs"
-      },
-      "branch": "nixos-24.11",
-      "submodules": false,
-      "revision": "50ab793786d9de88ee30ec4e4c24fb4236fc2674",
-      "url": "https://github.com/NixOS/nixpkgs/archive/50ab793786d9de88ee30ec4e4c24fb4236fc2674.tar.gz",
-      "hash": "sha256-/bVBlRpECLVzjV19t5KMdMFWSwKLtb5RyXdjz3LJT+g=",
-      "frozen": true
+      "revision": "cb0825c061d17a0112b0dadcf49b680a896fefc4",
+      "url": "https://github.com/NixOS/nixpkgs/archive/cb0825c061d17a0112b0dadcf49b680a896fefc4.tar.gz",
+      "hash": "sha256-YhYWpfioR9hCv0RNZTwewnyUK0/ruP3zRmQ7wctCSTQ="
     }
   },
   "version": 8
