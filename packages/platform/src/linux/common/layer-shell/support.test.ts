@@ -30,6 +30,8 @@ const features = (overrides: Partial<HostFeatures> = {}): HostFeatures => ({
   uinput: false,
   virtualPointer: true,
   screencopy: true,
+  kwinScript: false,
+  remoteDesktop: false,
   ...overrides,
 })
 

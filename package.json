@@ -51,7 +51,7 @@
     "@coooookies/windows-smtc-monitor": "^1.0.12",
     "@scalpel/item-data": "file:vendor/scalpel-item-data-0.1.1.tgz",
     "dbus-next": "^0.10.2",
-    "electron-overlay-window": "https://codeload.github.com/kristoferssolo/electron-overlay-window/tar.gz/c56186b11e33bccd252516862566f9e2eeafc4ea",
+    "electron-overlay-window": "https://codeload.github.com/kristoferssolo/electron-overlay-window/tar.gz/0e82644aa867cc9bb2fbd5edceb2860048df6a31",
     "electron-store": "^8.2.0",
     "koffi": "^3.1.6",
     "konva": "^9.3.22",
