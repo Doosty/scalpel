@@ -1,6 +1,7 @@
-/** OS-neutral transport contract, owned by `@scalpel/platform`. The app persists
- *  values under opaque ids and renders the descriptors; it never decides what a
- *  platform-specific setting means. */
+/** Transport contract owned by `@scalpel/platform`. The app persists values
+ *  under opaque ids and renders the descriptors; it never decides what a
+ *  platform-specific setting means. The contract is platform-neutral in shape
+ *  but currently Linux-shaped (display modes, desktop ids). */
 
 export {
   PLATFORM_GAME_MODE_POLL_MS,
@@ -8,7 +9,6 @@ export {
   capturePlatformStartupValues,
   findPlatformSetting,
   platformBanners,
-  platformRestartRequired,
 } from '@scalpel/platform/settings'
 
 export {

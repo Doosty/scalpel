@@ -25,9 +25,9 @@ function concreteDesktop(id: string): ConcreteDesktopPreference | null {
 }
 
 /** Auto defaults for a desktop profile. The single accessor used by boot and
- *  the settings view, so the two can never diverge. A selectable desktop's
- *  values come from its adapter; detected-only keys use the generic map. An
- *  explicit user selection always wins over these defaults. */
+ *  the settings view, so the two can never diverge. A concrete profile's values
+ *  come from its adapter; detected-only keys use the generic map. Manual
+ *  selection is disabled, so the detected profile supplies these defaults. */
 export function linuxDesktopDefaults(desktop: LinuxDesktopKey): LinuxDesktopDefaults {
   const concrete = concreteDesktop(desktop === 'kde' ? 'kde-plasma' : desktop)
   return {
@@ -41,9 +41,11 @@ export function linuxDesktopDefaults(desktop: LinuxDesktopKey): LinuxDesktopDefa
  *  setting gets a warning notice. Add new backend/environment combinations
  *  here — one entry — instead of hand-writing `when`/`not` rule pairs.
  *
- *  Entries never list `auto`: the settings view feeds resolved values into the
- *  rules, so an Auto choice that lands on a listed value warns exactly like an
- *  explicit one. */
+ *  The settings view normally hides values the running display server cannot
+ *  apply; these entries remain the backstop for stored/legacy values and for
+ *  programmatic callers. Entries never list `auto`: the view feeds resolved
+ *  values into the rules, so an Auto choice that lands on a listed value warns
+ *  exactly like an explicit one. */
 interface LinuxCompatibilityEntry {
   readonly settingId: LinuxSettingKey
   readonly values: readonly string[]
@@ -101,21 +103,6 @@ const STATE_RULES: readonly LinuxSettingsNoticeRule[] = [
     notice: {
       messageKey: 'settings_linux_game_mode_mismatch',
       tone: 'warn',
-    },
-  },
-  {
-    id: 'desktop-environment-mismatch',
-    // Dormant while the desktop selector is read-only; kept for the day manual
-    // profiles can guarantee their geometry and overlay paths.
-    when: { desktopMismatch: [true] },
-    settingId: 'desktopEnvironment',
-    notice: {
-      messageKey: 'settings_linux_desktop_mismatch',
-      tone: 'warn',
-    },
-    paramsFromFacts: {
-      selectedLabelKey: 'selectedDesktopLabelKey',
-      detectedLabelKey: 'detectedDesktopLabelKey',
     },
   },
   {

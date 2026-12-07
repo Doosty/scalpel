@@ -261,12 +261,12 @@ function onMessage(frame: Buffer): void {
   }
 }
 
-function waylandSocketPath(): string | null {
+function waylandSocketPath(env: NodeJS.ProcessEnv = process.env): string | null {
   if (process.platform !== 'linux') return null
-  const display = process.env.WAYLAND_DISPLAY
+  const display = env.WAYLAND_DISPLAY
   if (!display) return null
   if (display.startsWith('/')) return display
-  const runtime = process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? ''}`
+  const runtime = env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? ''}`
   return join(runtime, display)
 }
 
@@ -281,9 +281,9 @@ function reset(): void {
 
 /** Begin tracking the compositor's activated toplevel. Safe to call repeatedly;
  *  failures leave focus detection disabled rather than affecting other code. */
-export function startWaylandFocusTracking(): void {
+export function startWaylandFocusTracking(env: NodeJS.ProcessEnv = process.env): void {
   if (started || compositorFocusSourceOwned()) return
-  const path = waylandSocketPath()
+  const path = waylandSocketPath(env)
   if (!path) return
   started = true
 

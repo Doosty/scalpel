@@ -33,8 +33,9 @@ export type PlatformWindowingMode = 'auto' | 'x11' | 'window' | 'layer-shell'
 /** `auto` mirrors the display mode selected in Scalpel; `detect` uses live PoE
  *  detection from the compositor once the game opens. */
 export type PlatformGameDisplayModePreference = 'auto' | 'detect' | PlatformDisplayMode
-/** Selectable concrete desktop profiles. Every Linux table derives from this
- *  list so a new profile cannot be half-added. */
+/** Linux desktop profiles carried by the shared settings contract. Every Linux
+ *  table derives from this list so a new profile cannot be half-added. The host
+ *  only persists the id; meaning stays in the Linux view. */
 export const CONCRETE_DESKTOP_IDS = ['kde-plasma', 'hyprland', 'niri', 'sway', 'umbriel'] as const
 export type ConcreteDesktopPreference = (typeof CONCRETE_DESKTOP_IDS)[number]
 export type PlatformDesktopPreference = 'auto' | ConcreteDesktopPreference
@@ -119,7 +120,6 @@ export interface PlatformSettingDescriptor {
   readonly requiresRestart?: boolean
   /** Resolved value behind an `auto` selection, when one is known. */
   readonly effectiveValue?: string
-  readonly effectiveLabelKey?: string
 }
 
 export interface PlatformSettingsSection {
@@ -183,10 +183,7 @@ export function capturePlatformStartupValues(view: PlatformSettingsView): Record
   return values
 }
 
-export function platformRestartRequired(
-  view: PlatformSettingsView,
-  startupValues: Readonly<Record<string, string>>,
-): boolean {
+function platformRestartRequired(view: PlatformSettingsView, startupValues: Readonly<Record<string, string>>): boolean {
   for (const section of view.sections) {
     for (const setting of section.settings) {
       if (!setting.requiresRestart || setting.availability !== 'available') continue

@@ -1,25 +1,19 @@
-import { PLATFORM_SETTING_IDS } from '../common/platform-settings'
-import type { PlatformWindowingMode } from '../common/platform-settings'
-import { currentEnv, detectDesktopEnvironment, detectOperatingSystem, type DesktopEnvironment } from '../select'
+import {
+  PLATFORM_SETTING_IDS,
+  findPlatformSetting,
+  type PlatformSettingId,
+  type PlatformSettingsView,
+  type PlatformWindowingMode,
+} from '../common/platform-settings'
+import { reportBreadcrumb } from '../common/diagnostics'
+import { currentEnv, detectOperatingSystem, type DesktopEnvironment } from '../select'
 import type { PlatformEnv } from '../types'
-import { linuxCompositorClipboardAvailable } from './common/clipboard'
 import { toLinuxClipboardBackend, type LinuxClipboardBackend } from './common/clipboard-backend'
-import { effectiveLinuxDisplayMode, isNativeWayland, toLinuxDisplayMode } from './common/display'
-import {
-  evdevKeyboardsReadable,
-  resolveLinuxShortcutBackend,
-  toLinuxShortcutBackend,
-  type LinuxShortcutBackend,
-} from './common/global-shortcuts'
+import { isNativeWayland, toLinuxDisplayMode } from './common/display'
+import { toLinuxShortcutBackend, type LinuxShortcutBackend } from './common/global-shortcuts'
 import { toLinuxInputBackend, type LinuxInputBackend } from './common/input-backend'
-import { nativeOverlayActive } from './common/native-overlay'
-import {
-  defaultLinuxLayerShellCapability,
-  resolveLinuxWindowingMode,
-  toLinuxWindowingMode,
-} from './common/layer-shell/windowing'
-import { resolveLinuxClipboardBackend, resolveLinuxInputBackend, toLinuxDesktopPreference } from './linux-settings'
-import { linuxDesktopDefaults } from './settings-rules'
+import { defaultLinuxLayerShellCapability, toLinuxWindowingMode } from './common/layer-shell/windowing'
+import { linuxSettingsView } from './linux-settings'
 
 export interface LinuxEffectiveBackendsSnapshot {
   platform: 'linux'
@@ -39,8 +33,17 @@ export interface LinuxEffectiveBackendsSnapshot {
   input: { preference: LinuxInputBackend; resolved: string }
 }
 
-/** Diagnostic snapshot of resolved Linux backends for the current/new model.
- *  Uses the same resolvers as platform settings. */
+function descriptor(view: PlatformSettingsView, id: PlatformSettingId): { preference: string; resolved: string } {
+  const setting = findPlatformSetting(view, id)
+  return {
+    preference: setting?.value ?? 'auto',
+    resolved: setting?.appliedValue ?? setting?.value ?? 'auto',
+  }
+}
+
+/** Diagnostic snapshot of resolved Linux backends for the current process.
+ *  Derived from the same view the settings tab renders, so the log can never
+ *  disagree with the selectors after display-server normalization. */
 export function resolveLinuxEffectiveBackendsSnapshot(
   input: {
     env?: PlatformEnv
@@ -57,45 +60,41 @@ export function resolveLinuxEffectiveBackendsSnapshot(
   if (detectOperatingSystem(env) !== 'linux') return null
 
   const nativeWayland = isNativeWayland(env.argv)
-  // An explicit launch flag describes the process even when the saved
-  // preference differs; diagnostics must report what is actually running.
-  const displayMode = effectiveLinuxDisplayMode(input.displayMode, env.argv)
+  // The running process is authoritative; the saved mode is reported separately.
+  const displayMode = nativeWayland ? 'wayland' : 'x11'
   const savedDisplayMode = toLinuxDisplayMode(input.displayMode)
-
-  const windowingPreference = toLinuxWindowingMode(input.windowingMode)
   const layerShell = defaultLinuxLayerShellCapability()
-  // Auto resolves through the same desktop defaults map as the settings view,
-  // so the diagnostic snapshot cannot disagree with the selector.
-  const selectedDesktop = toLinuxDesktopPreference(input.desktopEnvironment)
-  const detectedEnvironment = input.detectedDesktop ?? detectDesktopEnvironment(env)
-  const desktopDefaults = linuxDesktopDefaults(selectedDesktop === 'auto' ? detectedEnvironment : selectedDesktop)
-  const suggestedMode = toLinuxWindowingMode(desktopDefaults.windowingMode)
-  const windowingResolved = resolveLinuxWindowingMode(windowingPreference, {
-    displayMode,
-    nativeWayland,
-    layerShell,
-    defaultMode: suggestedMode === 'auto' ? undefined : suggestedMode,
-  }).mode
 
-  const shortcutPreference = toLinuxShortcutBackend(input.shortcutBackend)
-  const suggestedShortcut = toLinuxShortcutBackend(desktopDefaults.shortcutBackend)
-  const shortcutResolved = resolveLinuxShortcutBackend(shortcutPreference, {
-    nativeWayland,
-    nativeOverlay: nativeOverlayActive(),
-    evdevReadable: evdevKeyboardsReadable(),
-    defaultBackend: suggestedShortcut === 'auto' ? undefined : suggestedShortcut,
+  const view = linuxSettingsView({
+    env,
+    displayMode: input.displayMode,
+    desktopEnvironment: input.desktopEnvironment,
+    detectedDesktop: input.detectedDesktop,
+    windowingMode: input.windowingMode,
+    shortcutBackend: input.shortcutBackend,
+    clipboardBackend: input.clipboardBackend,
+    inputBackend: input.inputBackend,
+    layerShellCapability: layerShell,
   })
 
-  const clipboardPreference = toLinuxClipboardBackend(input.clipboardBackend)
-  const compositorClipboardAvailable = nativeWayland && linuxCompositorClipboardAvailable()
-  const clipboardResolved = resolveLinuxClipboardBackend(
-    clipboardPreference,
-    nativeWayland,
-    compositorClipboardAvailable,
-  )
+  const windowing = descriptor(view, PLATFORM_SETTING_IDS.windowingMode)
+  const shortcuts = descriptor(view, PLATFORM_SETTING_IDS.shortcutBackend)
+  const clipboard = descriptor(view, PLATFORM_SETTING_IDS.clipboardBackend)
+  const inputBackend = descriptor(view, PLATFORM_SETTING_IDS.inputBackend)
 
-  const inputPreference = toLinuxInputBackend(input.inputBackend)
-  const inputResolved = resolveLinuxInputBackend(inputPreference, nativeWayland)
+  // A stored preference that cannot apply on this display server is shown as
+  // Auto; leave a debug trail so a user can see why their choice was ignored.
+  const normalized = [
+    ['windowingMode', toLinuxWindowingMode(input.windowingMode), windowing.preference],
+    ['shortcutBackend', toLinuxShortcutBackend(input.shortcutBackend), shortcuts.preference],
+    ['clipboardBackend', toLinuxClipboardBackend(input.clipboardBackend), clipboard.preference],
+    ['inputBackend', toLinuxInputBackend(input.inputBackend), inputBackend.preference],
+  ] as const
+  for (const [key, stored, applied] of normalized) {
+    if (stored !== applied) {
+      reportBreadcrumb(`[linux/settings] ${key} stored=${stored} view=${applied} display=${displayMode}`, 'debug')
+    }
+  }
 
   return {
     platform: 'linux',
@@ -103,16 +102,20 @@ export function resolveLinuxEffectiveBackendsSnapshot(
     displayMode,
     savedDisplayMode,
     windowing: {
-      preference: windowingPreference,
-      resolved: windowingResolved,
+      preference: toLinuxWindowingMode(windowing.preference),
+      resolved: windowing.resolved,
       layerShellAvailable: layerShell.available,
       ...(layerShell.reasonKey ? { layerShellReasonKey: layerShell.reasonKey } : {}),
       ...(layerShell.backendId ? { nativeOverlayBackendId: layerShell.backendId } : {}),
     },
-    shortcuts: { preference: shortcutPreference, resolved: shortcutResolved },
-    clipboard: { preference: clipboardPreference, resolved: clipboardResolved },
-    input: { preference: inputPreference, resolved: inputResolved },
+    shortcuts: {
+      preference: toLinuxShortcutBackend(shortcuts.preference),
+      resolved: shortcuts.resolved,
+    },
+    clipboard: {
+      preference: toLinuxClipboardBackend(clipboard.preference),
+      resolved: clipboard.resolved,
+    },
+    input: { preference: toLinuxInputBackend(inputBackend.preference), resolved: inputBackend.resolved },
   }
 }
-
-export { PLATFORM_SETTING_IDS as LINUX_EFFECTIVE_SETTING_IDS }

@@ -6,6 +6,7 @@ vi.mock('./common/global-shortcuts/evdev', async (importOriginal) => ({
 }))
 
 vi.mock('./common/key-injection', () => ({
+  injectionToolAvailable: vi.fn(() => false),
   preferredTool: vi.fn(() => null),
 }))
 
@@ -77,6 +78,22 @@ describe('resolveLinuxEffectiveBackendsSnapshot', () => {
       shortcuts: { preference: 'portal', resolved: 'portal' },
       clipboard: { preference: 'native', resolved: 'native' },
       input: { preference: 'ydotool', resolved: 'ydotool' },
+    })
+  })
+
+  it('normalizes stored preferences the same way as the settings view', () => {
+    expect(
+      resolveLinuxEffectiveBackendsSnapshot({
+        env: linuxEnv(),
+        displayMode: 'x11',
+        inputBackend: 'ydotool',
+        shortcutBackend: 'portal',
+        clipboardBackend: 'wl-clipboard',
+      }),
+    ).toMatchObject({
+      input: { preference: 'auto', resolved: 'uiohook' },
+      shortcuts: { preference: 'auto', resolved: 'electron' },
+      clipboard: { preference: 'auto', resolved: 'native' },
     })
   })
 

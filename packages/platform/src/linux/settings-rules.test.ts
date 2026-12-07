@@ -43,7 +43,6 @@ const facts = (overrides: Partial<LinuxSettingsFacts> = {}): LinuxSettingsFacts 
   wlClipboardAvailable: true,
   displayLocked: false,
   gameModeMismatch: false,
-  desktopMismatch: false,
   ...overrides,
 })
 
@@ -240,18 +239,6 @@ describe('Linux settings rules', () => {
   })
 
   it('copies live facts into message params without translating them', () => {
-    const desktop = evaluateLinuxSettingsRules(
-      facts({
-        desktopMismatch: true,
-        selectedDesktopLabelKey: 'settings_linux_desktop_kde',
-        detectedDesktopLabelKey: 'settings_linux_backend_hyprland',
-      }),
-    )
-    expect(desktop.noticesBySetting.desktopEnvironment?.[0]?.params).toEqual({
-      selectedLabelKey: 'settings_linux_desktop_kde',
-      detectedLabelKey: 'settings_linux_backend_hyprland',
-    })
-
     const fallback = evaluateLinuxSettingsRules(
       facts({
         windowingMode: 'layer-shell',

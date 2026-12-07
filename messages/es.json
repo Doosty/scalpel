@@ -147,7 +147,6 @@
   "settings_linux_desktop_geometry_approximate": "No hay geometría exacta de ventana implementada para este escritorio. La superposición se adjunta al monitor del juego; un juego en ventana o en Wayland nativo puede quedar desalineado.",
   "settings_linux_desktop_no_layer_shell": "Este escritorio no ofrece layer-shell, así que Scalpel usa una ventana normal en Wayland.",
   "settings_linux_desktop_hint": "Automático sigue el entorno de escritorio detectado en esta sesión. La selección manual aún no está disponible.",
-  "settings_linux_desktop_mismatch": "El entorno de escritorio seleccionado es {selected}, pero se detectó {detected}. Esto puede impedir que la superposición se adjunte correctamente.",
   "settings_linux_windowing_heading": "Modo de ventana",
   "settings_linux_windowing_wayland_required": "Layer shell necesita Wayland nativo. Cambia Scalpel a Wayland para usarlo.",
   "settings_linux_backend_use_x11": "Usar superposición X11/XWayland",

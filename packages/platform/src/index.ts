@@ -13,7 +13,6 @@ export {
   capturePlatformStartupValues,
   findPlatformSetting,
   platformBanners,
-  platformRestartRequired,
 } from './common/platform-settings'
 export { setBreadcrumbReporter, setDiagnosticReporter } from './common/diagnostics'
 export {

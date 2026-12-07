@@ -147,7 +147,6 @@
   "settings_linux_desktop_geometry_approximate": "Für diesen Desktop ist keine exakte Fenstergeometrie implementiert. Das Overlay heftet sich an den Monitor des Spiels; ein fenstriertes oder natives Wayland-Spiel kann versetzt sein.",
   "settings_linux_desktop_no_layer_shell": "Dieser Desktop bietet kein Layer-Shell, daher verwendet Scalpel unter Wayland ein normales Fenster.",
   "settings_linux_desktop_hint": "Automatisch folgt der in dieser Sitzung erkannten Desktop-Umgebung. Die manuelle Auswahl ist noch nicht verfügbar.",
-  "settings_linux_desktop_mismatch": "Ausgewählte Desktop-Umgebung ist {selected}, aber {detected} wurde erkannt. Das Overlay wird möglicherweise nicht korrekt angehängt.",
   "settings_linux_windowing_heading": "Fenstermodus",
   "settings_linux_windowing_wayland_required": "Layer-Shell benötigt natives Wayland. Wechsle Scalpel zu Wayland, um es zu verwenden.",
   "settings_linux_backend_use_x11": "X11/XWayland-Overlay verwenden",

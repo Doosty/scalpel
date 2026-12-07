@@ -6,6 +6,7 @@ import type {
   PlatformDisplayMode,
   PlatformGameDisplayModePreference,
   PlatformInputBackend,
+  PlatformSettingId,
   PlatformSettingNotice,
   PlatformShortcutBackend,
   PlatformWindowingMode,
@@ -15,14 +16,7 @@ import { LINUX_SETTINGS_RULES, linuxDesktopDefaults } from './settings-rules-map
 
 export { linuxDesktopDefaults }
 
-export type LinuxSettingKey =
-  | 'displayMode'
-  | 'gameDisplayMode'
-  | 'desktopEnvironment'
-  | 'windowingMode'
-  | 'inputBackend'
-  | 'clipboardBackend'
-  | 'shortcutBackend'
+export type LinuxSettingKey = PlatformSettingId
 
 /** Detected desktops include session names that are not offered as choices. */
 /** Detected keys (`kde` rather than `kde-plasma`), selectable ids and Auto. */
@@ -49,9 +43,6 @@ export type LinuxSettingsFactKey =
   | 'displayModeSelected'
   | 'displayLocked'
   | 'gameModeMismatch'
-  | 'desktopMismatch'
-  | 'selectedDesktopLabelKey'
-  | 'detectedDesktopLabelKey'
 
 export type LinuxSettingsFactValue = string | boolean
 
@@ -90,9 +81,6 @@ export interface LinuxSettingsFacts {
   readonly wlClipboardAvailable: boolean
   readonly displayLocked: boolean
   readonly gameModeMismatch: boolean
-  readonly desktopMismatch: boolean
-  readonly selectedDesktopLabelKey?: string
-  readonly detectedDesktopLabelKey?: string
 }
 
 /** Values in a field are OR; different fields are AND. `not` is an AND-exclusion

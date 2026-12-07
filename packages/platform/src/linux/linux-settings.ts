@@ -1,5 +1,4 @@
 import {
-  CONCRETE_DESKTOP_IDS,
   isConcreteDesktopPreference,
   PLATFORM_SETTING_IDS,
   type ConcreteDesktopPreference,
@@ -183,9 +182,6 @@ const WAYLAND_CLIPBOARD_BACKENDS: readonly LinuxClipboardBackend[] = ['auto', 'w
 const X11_SHORTCUT_BACKENDS: readonly LinuxShortcutBackend[] = ['auto', 'evdev', 'electron']
 const WAYLAND_SHORTCUT_BACKENDS: readonly LinuxShortcutBackend[] = ['auto', 'evdev', 'portal']
 
-/** Only named desktops we expose in the selector are confident detections. */
-const CONFIDENT_DESKTOP_PREFERENCES = new Set<LinuxDesktopPreference>(CONCRETE_DESKTOP_IDS)
-
 /** A stored value that no longer applies on this display server reads Auto. */
 function normalizePreference<T extends string>(value: T, allowed: readonly T[], fallback: T): T {
   return allowed.includes(value) ? value : fallback
@@ -258,14 +254,8 @@ function gameModeResolution(input: LinuxSettingsInput, env: PlatformEnv, nativeW
 
 interface DesktopResolution {
   readonly selected: LinuxDesktopPreference
-  readonly detected: LinuxDesktopPreference
   readonly resolved: ConcreteLinuxDesktopPreference | undefined
-  readonly selectedConcrete: ConcreteLinuxDesktopPreference | undefined
-  readonly detectedConcrete: ConcreteLinuxDesktopPreference | undefined
-  readonly mismatch: boolean
-  readonly selectedLabelKey: string | undefined
   readonly detectedLabelKey: string | undefined
-  readonly effectiveLabelKey: string
 }
 
 function desktopResolution(input: LinuxSettingsInput, env: PlatformEnv): DesktopResolution {
@@ -275,23 +265,10 @@ function desktopResolution(input: LinuxSettingsInput, env: PlatformEnv): Desktop
   const selected = toLinuxDesktopPreference(input.desktopEnvironment)
   const effective = selected === 'auto' ? detected : selected
   const resolved = effective === 'auto' ? undefined : effective
-  const selectedConcrete = selected === 'auto' ? undefined : selected
-  const detectedConcrete = detected === 'auto' ? undefined : detected
-  const mismatch =
-    selectedConcrete !== undefined &&
-    detectedConcrete !== undefined &&
-    CONFIDENT_DESKTOP_PREFERENCES.has(detectedConcrete) &&
-    selectedConcrete !== detectedConcrete
   return {
     selected,
-    detected,
     resolved,
-    selectedConcrete,
-    detectedConcrete,
-    mismatch,
-    selectedLabelKey: selectedConcrete ? DESKTOP_LABEL_KEYS[selectedConcrete] : undefined,
     detectedLabelKey,
-    effectiveLabelKey: resolved ? DESKTOP_LABEL_KEYS[resolved] : detectedLabelKey,
   }
 }
 
@@ -330,7 +307,6 @@ function displaySetting(
     errorKey: 'settings_linux_mode_error',
     requiresRestart: true,
     effectiveValue: explicit ?? undefined,
-    effectiveLabelKey: explicit ? DISPLAY_LABEL_KEYS[explicit] : undefined,
     notices: rules.noticesBySetting[LINUX_SETTING_IDS.displayMode],
   }
 }
@@ -368,11 +344,6 @@ function gameModeSetting(game: GameModeResolution, rules: LinuxSettingsRulesResu
     notices: rules.noticesBySetting[LINUX_SETTING_IDS.gameDisplayMode],
     errorKey: 'settings_linux_game_mode_error',
     effectiveValue: game.effective ?? undefined,
-    effectiveLabelKey: game.effective
-      ? GAME_LABEL_KEYS[game.effective]
-      : game.preference === 'detect'
-        ? 'settings_linux_game_mode_waiting'
-        : undefined,
   }
 }
 
@@ -397,7 +368,6 @@ function desktopSetting(desktop: DesktopResolution, rules: LinuxSettingsRulesRes
     notices: rules.noticesBySetting[LINUX_SETTING_IDS.desktopEnvironment],
     errorKey: 'settings_linux_backend_error',
     effectiveValue: desktop.resolved,
-    effectiveLabelKey: desktop.effectiveLabelKey,
   }
 }
 
@@ -433,7 +403,6 @@ function shortcutSetting(
     errorKey: 'settings_linux_backend_error',
     requiresRestart: true,
     effectiveValue: resolved,
-    effectiveLabelKey: SHORTCUT_LABEL_KEYS[resolved],
   }
 }
 
@@ -483,7 +452,6 @@ function clipboardSetting(
     notices: rules.noticesBySetting[LINUX_SETTING_IDS.clipboardBackend],
     errorKey: 'settings_linux_backend_error',
     effectiveValue: resolved,
-    effectiveLabelKey: CLIPBOARD_LABEL_KEYS[resolved],
   }
 }
 
@@ -531,7 +499,6 @@ function inputSetting(
     notices: rules.noticesBySetting[LINUX_SETTING_IDS.inputBackend],
     errorKey: 'settings_linux_backend_error',
     effectiveValue: resolved,
-    effectiveLabelKey: INPUT_LABEL_KEYS[resolved],
   }
 }
 
@@ -566,7 +533,6 @@ function windowingSetting(
     errorKey: 'settings_linux_backend_error',
     requiresRestart: true,
     effectiveValue: resolved.mode,
-    effectiveLabelKey: WINDOWING_LABEL_KEYS[resolved.mode],
   }
 }
 
@@ -706,9 +672,6 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
     wlClipboardAvailable,
     displayLocked: game.displayLocked,
     gameModeMismatch: game.mismatch,
-    desktopMismatch: desktop.mismatch,
-    selectedDesktopLabelKey: desktop.selectedLabelKey,
-    detectedDesktopLabelKey: desktop.detectedLabelKey,
   }
   const rules = evaluateLinuxSettingsRules(facts)
 

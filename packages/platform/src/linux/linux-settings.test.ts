@@ -212,7 +212,6 @@ describe('linuxSettingsView', () => {
       gameDisplayMode: 'detect',
     }).sections[0].settings[1]
     expect(detecting.effectiveValue).toBeUndefined()
-    expect(detecting.effectiveLabelKey).toBe('settings_linux_game_mode_waiting')
     expect(detecting.hintParams).toBeUndefined()
     expect(detecting.options[1].effectiveLabelKey).toBe('settings_linux_game_mode_waiting')
     expect(noticeKeys(detecting)).toEqual([])
@@ -317,7 +316,7 @@ describe('linuxSettingsView', () => {
     const auto = setting(LINUX_SETTING_IDS.desktopEnvironment)
     expect(auto.value).toBe('auto')
     expect(auto.availability).toBe('disabled')
-    expect(auto.effectiveLabelKey).toBe('settings_linux_desktop_unknown')
+    expect(auto.options[0].effectiveLabelKey).toBe('settings_linux_desktop_unknown')
     expect(auto.requiresRestart).toBeUndefined()
     expect(auto.options.map((option) => option.id)).toEqual(['auto'])
     expect(auto.options[0].labelKey).toBe('settings_linux_desktop_auto')
@@ -333,11 +332,11 @@ describe('linuxSettingsView', () => {
 
     const niri = linuxSettingsView({ env: env({ NIRI_SOCKET: '/run/niri.sock' }) }).sections[1].settings[0]
     expect(niri.effectiveValue).toBe('niri')
-    expect(niri.effectiveLabelKey).toBe('settings_linux_desktop_niri')
+    expect(niri.options[0].effectiveLabelKey).toBe('settings_linux_desktop_niri')
 
     const sway = linuxSettingsView({ env: env({ SWAYSOCK: '/run/sway.sock' }) }).sections[1].settings[0]
     expect(sway.effectiveValue).toBe('sway')
-    expect(sway.effectiveLabelKey).toBe('settings_linux_desktop_sway')
+    expect(sway.options[0].effectiveLabelKey).toBe('settings_linux_desktop_sway')
 
     // A stored override is ignored while manual selection is disabled, so the
     // view can never disagree with the detected profile.
@@ -359,7 +358,7 @@ describe('linuxSettingsView', () => {
       displayMode: 'wayland',
     })
     const [desktop, windowing] = gnome.sections[1].settings
-    expect(desktop.effectiveLabelKey).toBe('settings_linux_desktop_gnome')
+    expect(desktop.options[0].effectiveLabelKey).toBe('settings_linux_desktop_gnome')
     expect(noticeKeys(desktop)).toContain('settings_linux_desktop_no_layer_shell')
     expect(windowing.options.map((option) => option.id)).toEqual(['auto', 'x11', 'window'])
     // Without a layer-shell host, Auto is a regular window on Wayland.
@@ -389,7 +388,7 @@ describe('linuxSettingsView', () => {
       layerShellCapability: { available: true },
     })
     const [desktop, windowing] = view.sections[1].settings
-    expect(desktop.effectiveLabelKey).toBe('settings_linux_desktop_cosmic')
+    expect(desktop.options[0].effectiveLabelKey).toBe('settings_linux_desktop_cosmic')
     // COSMIC has no geometry IPC of its own.
     expect(noticeKeys(desktop)).toEqual(['settings_linux_desktop_geometry_approximate'])
     expect(windowing.options.map((option) => option.id)).toEqual(['auto', 'x11', 'window', 'layer-shell'])
@@ -405,7 +404,7 @@ describe('linuxSettingsView', () => {
     } as const
 
     const generic = linuxSettingsView(base).sections[1].settings[0]
-    expect(generic.effectiveLabelKey).toBe('settings_linux_mode_wayland')
+    expect(generic.options[0].effectiveLabelKey).toBe('settings_linux_mode_wayland')
     expect(noticeKeys(generic)).toContain('settings_linux_desktop_geometry_approximate')
 
     const hyprland = linuxSettingsView({
@@ -423,16 +422,16 @@ describe('linuxSettingsView', () => {
     const umbriel = linuxSettingsView({ env: env({ XDG_CURRENT_DESKTOP: 'umbriel' }) }).sections[1].settings[0]
     expect(umbriel).toMatchObject({
       effectiveValue: 'umbriel',
-      effectiveLabelKey: 'settings_linux_desktop_umbriel',
       errorKey: 'settings_linux_backend_error',
     })
+    expect(umbriel.options[0].effectiveLabelKey).toBe('settings_linux_desktop_umbriel')
     expect(noticeKeys(umbriel)).toEqual([])
 
     const wayland = linuxSettingsView({ env: env({ WAYLAND_DISPLAY: 'wayland-1' }) }).sections[1].settings[0]
-    expect(wayland.effectiveLabelKey).toBe('settings_linux_mode_wayland')
+    expect(wayland.options[0].effectiveLabelKey).toBe('settings_linux_mode_wayland')
 
     const x11 = linuxSettingsView({ env: env({ DISPLAY: ':0' }) }).sections[1].settings[0]
-    expect(x11.effectiveLabelKey).toBe('settings_linux_mode_x11')
+    expect(x11.options[0].effectiveLabelKey).toBe('settings_linux_mode_x11')
   })
 
   it('uses the live tracker game mode when no compositor probe result is supplied', () => {
@@ -444,7 +443,6 @@ describe('linuxSettingsView', () => {
     }).sections[0].settings[1]
 
     expect(game.effectiveValue).toBe('wayland')
-    expect(game.effectiveLabelKey).toBe('settings_linux_game_mode_wayland')
     expect(game.options[1].effectiveLabelKey).toBe('settings_linux_game_mode_wayland')
     expect(game.hintParams).toBeUndefined()
   })
@@ -473,7 +471,6 @@ describe('linuxSettingsView', () => {
     expect(auto.value).toBe('auto')
     expect(auto.appliedValue).toBe('x11')
     expect(auto.effectiveValue).toBe('x11')
-    expect(auto.effectiveLabelKey).toBe('settings_linux_backend_portal')
     expect(auto.options[0].effectiveLabelKey).toBe('settings_linux_backend_portal')
     expect(noticeKeys(auto)).toEqual([])
     expect(auto.errorKey).toBe('settings_linux_backend_error')
@@ -485,7 +482,6 @@ describe('linuxSettingsView', () => {
       layerShellCapability: { available: true },
     }).sections[1].settings[1]
     expect(ready.effectiveValue).toBe('layer-shell')
-    expect(ready.effectiveLabelKey).toBe('settings_linux_backend_layer_shell')
     expect(ready.options[0].effectiveLabelKey).toBe('settings_linux_backend_layer_shell')
     expect(noticeKeys(ready)).toEqual([])
 
