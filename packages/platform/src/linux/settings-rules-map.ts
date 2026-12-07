@@ -1,6 +1,5 @@
-import type { PlatformBannerAction } from '../common/platform-settings'
+import { isConcreteDesktopPreference, type ConcreteDesktopPreference } from '../common/platform-settings'
 import { linuxDesktopAdapter } from './desktops'
-import type { ConcreteLinuxDesktopPreference } from './linux-settings'
 import type {
   LinuxDesktopDefaults,
   LinuxDesktopKey,
@@ -9,26 +8,20 @@ import type {
   LinuxSettingKey,
 } from './settings-rules'
 
-/** Defaults for detected keys that are not selectable desktop profiles.
- *  Selectable desktops contribute theirs through their adapter (registry). */
+/** Defaults for detected keys that have no adapter. A generic Wayland session is
+ *  assumed to be a wlroots-style compositor with layer-shell (the probe still
+ *  decides). Desktops without a layer-shell path contribute no default, so Auto
+ *  resolves to X11 on X11 and a regular window on Wayland. */
 const GENERIC_LINUX_DESKTOP_DEFAULTS: Partial<Record<LinuxDesktopKey, LinuxDesktopDefaults>> = {
-  gnome: { windowingMode: 'layer-shell' },
+  // COSMIC (Smithay) implements wlr-layer-shell and foreign-toplevel, so the
+  // generic layer-shell path applies; it has no geometry IPC of its own, so the
+  // X11 hook / monitor fallback supplies bounds.
+  cosmic: { windowingMode: 'layer-shell' },
   wayland: { windowingMode: 'layer-shell' },
-  xfce: { windowingMode: 'x11' },
-  x11: { windowingMode: 'x11' },
 }
 
-function concreteDesktop(id: string): ConcreteLinuxDesktopPreference | null {
-  switch (id) {
-    case 'kde-plasma':
-    case 'hyprland':
-    case 'niri':
-    case 'sway':
-    case 'umbriel':
-      return id
-    default:
-      return null
-  }
+function concreteDesktop(id: string): ConcreteDesktopPreference | null {
+  return isConcreteDesktopPreference(id) ? id : null
 }
 
 /** Auto defaults for a desktop profile. The single accessor used by boot and
@@ -43,13 +36,6 @@ export function linuxDesktopDefaults(desktop: LinuxDesktopKey): LinuxDesktopDefa
   }
 }
 
-const switchDisplayToWayland: PlatformBannerAction = {
-  kind: 'set-setting',
-  settingId: 'displayMode',
-  value: 'wayland',
-  labelKey: 'settings_linux_game_mode_switch_wayland',
-}
-
 /** Compatibility matrix: selecting one of `values` for `settingId` is only
  *  compatible while the environment satisfies `requires`; otherwise the
  *  setting gets a warning notice. Add new backend/environment combinations
@@ -57,16 +43,13 @@ const switchDisplayToWayland: PlatformBannerAction = {
  *
  *  Entries never list `auto`: the settings view feeds resolved values into the
  *  rules, so an Auto choice that lands on a listed value warns exactly like an
- *  explicit one. Actions that write the display mode are dropped automatically
- *  while a launch flag locks that selector (see the evaluator), so entries
- *  don't need locked variants either. */
+ *  explicit one. */
 interface LinuxCompatibilityEntry {
   readonly settingId: LinuxSettingKey
   readonly values: readonly string[]
   /** Environment facts that must hold for these values to work. */
   readonly requires: LinuxSettingsCondition
   readonly messageKey: string
-  readonly action?: PlatformBannerAction
 }
 
 const COMPATIBILITY_MATRIX: readonly LinuxCompatibilityEntry[] = [
@@ -75,28 +58,24 @@ const COMPATIBILITY_MATRIX: readonly LinuxCompatibilityEntry[] = [
     values: ['layer-shell'],
     requires: { displayMode: ['wayland'] },
     messageKey: 'settings_linux_windowing_wayland_required',
-    action: switchDisplayToWayland,
   },
   {
     settingId: 'shortcutBackend',
     values: ['portal'],
     requires: { displayMode: ['wayland'] },
     messageKey: 'settings_linux_shortcuts_wayland_required',
-    action: switchDisplayToWayland,
   },
   {
     settingId: 'clipboardBackend',
     values: ['wl-clipboard', 'compositor'],
     requires: { displayMode: ['wayland'] },
     messageKey: 'settings_linux_clipboard_wayland_required',
-    action: switchDisplayToWayland,
   },
   {
     settingId: 'inputBackend',
     values: ['wtype', 'ydotool', 'compositor'],
     requires: { displayMode: ['wayland'] },
     messageKey: 'settings_linux_input_wayland_required',
-    action: switchDisplayToWayland,
   },
 ]
 
@@ -107,7 +86,7 @@ function compatibilityRules(): LinuxSettingsNoticeRule[] {
     // Fire unless the required environment holds.
     not: entry.requires,
     settingId: entry.settingId,
-    notice: { messageKey: entry.messageKey, tone: 'warn', action: entry.action },
+    notice: { messageKey: entry.messageKey, tone: 'warn' },
   }))
 }
 
@@ -122,11 +101,12 @@ const STATE_RULES: readonly LinuxSettingsNoticeRule[] = [
     notice: {
       messageKey: 'settings_linux_game_mode_mismatch',
       tone: 'warn',
-      action: switchDisplayToWayland,
     },
   },
   {
     id: 'desktop-environment-mismatch',
+    // Dormant while the desktop selector is read-only; kept for the day manual
+    // profiles can guarantee their geometry and overlay paths.
     when: { desktopMismatch: [true] },
     settingId: 'desktopEnvironment',
     notice: {
@@ -139,8 +119,29 @@ const STATE_RULES: readonly LinuxSettingsNoticeRule[] = [
     },
   },
   {
+    id: 'desktop-geometry-approximate',
+    when: { desktopGeometryApproximate: [true] },
+    settingId: 'desktopEnvironment',
+    notice: {
+      messageKey: 'settings_linux_desktop_geometry_approximate',
+      tone: 'info',
+    },
+  },
+  {
+    id: 'desktop-without-layer-shell',
+    when: { nativeWayland: [true], desktopSupportsLayerShell: [false] },
+    settingId: 'desktopEnvironment',
+    notice: {
+      messageKey: 'settings_linux_desktop_no_layer_shell',
+      tone: 'info',
+    },
+  },
+  {
     id: 'layer-shell-host-unavailable',
     when: { windowingMode: ['layer-shell'], layerShellAvailable: [false] },
+    // The facts carry the requested mode for an explicit layer-shell choice, so
+    // this is reachable on X11. There the display-required notice is the right
+    // one: switching windowing to a regular window would not help.
     not: { displayMode: ['x11'] },
     settingId: 'windowingMode',
     notice: {
@@ -158,14 +159,14 @@ const STATE_RULES: readonly LinuxSettingsNoticeRule[] = [
   },
   {
     id: 'layer-shell-suggested-on-x11',
-    when: { displayMode: ['x11'], desktopSuggestsLayerShell: [true] },
-    // An explicit layer-shell selection already warns that it needs Wayland.
-    not: { windowingMode: ['layer-shell'] },
+    // Judge the selection, not the running mode: switching to X11 on a
+    // layer-shell desktop should surface the nudge before the restart, and
+    // selecting Wayland should hide it just as early.
+    when: { displayModeSelected: ['x11'], desktopSupportsLayerShell: [true] },
     settingId: 'displayMode',
     notice: {
       messageKey: 'settings_linux_display_layer_shell_suggested',
       tone: 'info',
-      action: switchDisplayToWayland,
     },
   },
   {
@@ -187,6 +188,109 @@ const STATE_RULES: readonly LinuxSettingsNoticeRule[] = [
     settingId: 'shortcutBackend',
     notice: {
       messageKey: 'settings_linux_shortcuts_evdev_unavailable',
+      tone: 'warn',
+    },
+  },
+  {
+    id: 'evdev-shortcuts-unreadable',
+    when: { shortcutBackend: ['evdev'], evdevReadable: [false] },
+    settingId: 'shortcutBackend',
+    notice: {
+      messageKey: 'settings_linux_shortcuts_evdev_unreadable',
+      tone: 'warn',
+    },
+  },
+  {
+    id: 'electron-shortcuts-on-wayland',
+    when: { shortcutBackend: ['electron'], nativeWayland: [true] },
+    settingId: 'shortcutBackend',
+    notice: {
+      messageKey: 'settings_linux_shortcuts_electron_wayland',
+      tone: 'warn',
+    },
+  },
+  {
+    id: 'uiohook-on-wayland',
+    when: { inputBackend: ['uiohook'], nativeWayland: [true] },
+    settingId: 'inputBackend',
+    notice: {
+      messageKey: 'settings_linux_input_uiohook_wayland',
+      tone: 'warn',
+    },
+  },
+  {
+    id: 'ydotool-unavailable',
+    when: { inputBackend: ['ydotool'], nativeWayland: [true], ydotoolAvailable: [false] },
+    settingId: 'inputBackend',
+    notice: {
+      messageKey: 'settings_linux_input_ydotool_unavailable',
+      tone: 'warn',
+    },
+  },
+  {
+    id: 'wtype-unavailable',
+    when: { inputBackend: ['wtype'], nativeWayland: [true], wtypeAvailable: [false] },
+    settingId: 'inputBackend',
+    notice: {
+      messageKey: 'settings_linux_input_wtype_unavailable',
+      tone: 'warn',
+    },
+  },
+  {
+    id: 'wtype-cannot-hold-modifiers',
+    when: { inputBackend: ['wtype'], nativeWayland: [true], wtypeAvailable: [true] },
+    settingId: 'inputBackend',
+    notice: {
+      messageKey: 'settings_linux_input_wtype_warning',
+      tone: 'info',
+    },
+  },
+  {
+    id: 'compositor-input-unavailable',
+    when: { inputBackend: ['compositor'], nativeWayland: [true], compositorKeyboardAvailable: [false] },
+    settingId: 'inputBackend',
+    notice: {
+      messageKey: 'settings_linux_input_compositor_unavailable',
+      tone: 'warn',
+    },
+  },
+  {
+    id: 'input-backend-unavailable',
+    when: { inputBackend: ['unavailable'] },
+    settingId: 'inputBackend',
+    notice: {
+      messageKey: 'settings_linux_input_no_backend',
+      tone: 'warn',
+    },
+  },
+  {
+    id: 'wl-clipboard-unavailable',
+    when: { clipboardBackend: ['wl-clipboard'], nativeWayland: [true], wlClipboardAvailable: [false] },
+    settingId: 'clipboardBackend',
+    notice: {
+      messageKey: 'settings_linux_clipboard_wl_unavailable',
+      tone: 'warn',
+    },
+  },
+  {
+    id: 'compositor-clipboard-unavailable',
+    when: {
+      clipboardBackend: ['compositor'],
+      nativeWayland: [true],
+      compositorClipboardAvailable: [false],
+    },
+    settingId: 'clipboardBackend',
+    notice: {
+      messageKey: 'settings_linux_clipboard_compositor_unavailable',
+      tone: 'warn',
+    },
+  },
+  {
+    id: 'x11-mode-without-xwayland',
+    when: { displayModeSelected: ['x11'], xwaylandAvailable: [false] },
+    settingId: 'displayMode',
+    notice: {
+      messageKey: 'settings_linux_display_xwayland_missing',
       tone: 'warn',
     },
   },

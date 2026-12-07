@@ -54,6 +54,7 @@ describe('detectDesktopEnvironment', () => {
     ['niri', 'niri'],
     ['sway', 'sway'],
     ['umbriel', 'umbriel'],
+    ['COSMIC', 'cosmic'],
     ['GNOME', 'gnome'],
     ['XFCE', 'xfce'],
   ] as const)('reads %s from XDG_CURRENT_DESKTOP', (desktop, detected) => {

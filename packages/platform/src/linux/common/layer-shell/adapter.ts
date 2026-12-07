@@ -73,6 +73,9 @@ export interface LinuxDesktopAdapter {
   readonly desktop?: ConcreteLinuxDesktopPreference
   /** Exact window geometry sources contributed by this desktop. */
   geometryProviders?(): readonly WindowGeometryProvider[]
+  /** True when this desktop can report exact window bounds for a layer
+   *  surface (a geometry provider or a custom tracker such as KWin's). */
+  readonly exactGeometry?: boolean
   /** Auto-default values contributed by this desktop. Explicit choices win. */
   defaults?: LinuxDesktopDefaults
   /** Compositor-backed game display mode for the PoE warning, or null when the

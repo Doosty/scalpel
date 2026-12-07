@@ -50,6 +50,18 @@ function getTool(): InjectionTool | null {
   return tool
 }
 
+/** Whether this specific tool can inject, without falling back to the other.
+ *  Settings uses it to warn about the chosen tool rather than a substitute. */
+export function injectionToolAvailable(tool: InjectionTool): boolean {
+  const now = Date.now()
+  if (cachedTool?.tool === tool && now - cachedTool.at < PROBE_TTL_MS) return true
+  const cached = cachedExplicit.get(tool)
+  if (cached && now - cached.at < PROBE_TTL_MS) return cached.ok
+  const ok = probeTool(tool)
+  cachedExplicit.set(tool, { ok, at: now })
+  return ok
+}
+
 /** Resolves an explicit ydotool/wtype preference, falling back to whichever
  *  working tool is available. Returns null only when neither tool works. */
 export function preferredTool(preferred: InjectionTool | 'auto' = 'auto'): InjectionTool | null {

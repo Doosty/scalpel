@@ -19,6 +19,7 @@ const SETTING_KEYS: readonly LinuxSettingKey[] = [
 
 const facts = (overrides: Partial<LinuxSettingsFacts> = {}): LinuxSettingsFacts => ({
   displayMode: 'x11',
+  displayModeSelected: 'x11',
   gameDisplayMode: 'auto',
   desktopEnvironment: 'auto',
   detectedDesktopEnvironment: 'unknown',
@@ -30,7 +31,15 @@ const facts = (overrides: Partial<LinuxSettingsFacts> = {}): LinuxSettingsFacts 
   nativeOverlay: false,
   portalUnavailable: false,
   layerShellAvailable: false,
-  desktopSuggestsLayerShell: false,
+  desktopSupportsLayerShell: false,
+  desktopGeometryApproximate: false,
+  xwaylandAvailable: true,
+  evdevReadable: true,
+  ydotoolAvailable: true,
+  wtypeAvailable: true,
+  compositorKeyboardAvailable: false,
+  compositorClipboardAvailable: false,
+  wlClipboardAvailable: true,
   displayLocked: false,
   gameModeMismatch: false,
   desktopMismatch: false,
@@ -42,9 +51,9 @@ describe('Linux settings rules', () => {
     expect(evaluateLinuxSettingsRules(facts({ desktopEnvironment: 'sway' })).defaultsBySetting).toEqual({
       windowingMode: 'layer-shell',
     })
-    expect(evaluateLinuxSettingsRules(facts({ detectedDesktopEnvironment: 'xfce' })).defaultsBySetting).toEqual({
-      windowingMode: 'x11',
-    })
+    // No layer-shell path: no default, so Auto is X11 on X11 and a regular
+    // window on Wayland.
+    expect(evaluateLinuxSettingsRules(facts({ detectedDesktopEnvironment: 'xfce' })).defaultsBySetting).toEqual({})
     expect(evaluateLinuxSettingsRules(facts({ detectedDesktopEnvironment: 'niri' })).defaultsBySetting).toEqual({
       windowingMode: 'layer-shell',
       shortcutBackend: 'evdev',
@@ -60,19 +69,33 @@ describe('Linux settings rules', () => {
   })
 
   it('nudges an X11 user toward Wayland only when the desktop prefers layer shell', () => {
-    const suggested = evaluateLinuxSettingsRules(facts({ displayMode: 'x11', desktopSuggestsLayerShell: true }))
+    const suggested = evaluateLinuxSettingsRules(facts({ displayMode: 'x11', desktopSupportsLayerShell: true }))
     expect(suggested.noticesBySetting.displayMode?.map((notice) => notice.messageKey)).toEqual([
       'settings_linux_display_layer_shell_suggested',
     ])
 
-    // An explicit layer-shell choice already has its own Wayland warning.
-    const explicit = evaluateLinuxSettingsRules(
-      facts({ displayMode: 'x11', desktopSuggestsLayerShell: true, windowingMode: 'layer-shell' }),
+    // Selecting Wayland hides the nudge even while the restart is pending.
+    const pending = evaluateLinuxSettingsRules(
+      facts({ displayMode: 'x11', displayModeSelected: 'wayland', desktopSupportsLayerShell: true }),
     )
-    expect(explicit.noticesBySetting.displayMode).toBeUndefined()
+    expect(pending.noticesBySetting.displayMode).toBeUndefined()
+
+    // Switching from a running Wayland session back to X11 surfaces it again
+    // before the restart, even while layer-shell is still the resolved mode.
+    const backToX11 = evaluateLinuxSettingsRules(
+      facts({
+        displayMode: 'wayland',
+        displayModeSelected: 'x11',
+        desktopSupportsLayerShell: true,
+        windowingMode: 'layer-shell',
+      }),
+    )
+    expect(backToX11.noticesBySetting.displayMode?.map((notice) => notice.messageKey)).toEqual([
+      'settings_linux_display_layer_shell_suggested',
+    ])
 
     expect(
-      evaluateLinuxSettingsRules(facts({ displayMode: 'x11', desktopSuggestsLayerShell: false })).noticesBySetting
+      evaluateLinuxSettingsRules(facts({ displayMode: 'x11', desktopSupportsLayerShell: false })).noticesBySetting
         .displayMode,
     ).toBeUndefined()
   })
@@ -95,6 +118,115 @@ describe('Linux settings rules', () => {
     expect(result.noticesBySetting.windowingMode?.map((notice) => notice.messageKey)).toEqual([
       'settings_linux_windowing_wayland_required',
     ])
+  })
+
+  it('warns when the selected backend cannot run on this host', () => {
+    const cases: Array<
+      [Partial<LinuxSettingsFacts>, 'inputBackend' | 'clipboardBackend' | 'shortcutBackend' | 'displayMode', string]
+    > = [
+      [
+        { nativeWayland: true, displayMode: 'wayland', inputBackend: 'uiohook' },
+        'inputBackend',
+        'settings_linux_input_uiohook_wayland',
+      ],
+      [
+        { nativeWayland: true, displayMode: 'wayland', inputBackend: 'ydotool', ydotoolAvailable: false },
+        'inputBackend',
+        'settings_linux_input_ydotool_unavailable',
+      ],
+      [
+        { nativeWayland: true, displayMode: 'wayland', inputBackend: 'wtype', wtypeAvailable: false },
+        'inputBackend',
+        'settings_linux_input_wtype_unavailable',
+      ],
+      [
+        { nativeWayland: true, displayMode: 'wayland', inputBackend: 'wtype', wtypeAvailable: true },
+        'inputBackend',
+        'settings_linux_input_wtype_warning',
+      ],
+      [
+        {
+          nativeWayland: true,
+          displayMode: 'wayland',
+          inputBackend: 'compositor',
+          compositorKeyboardAvailable: false,
+        },
+        'inputBackend',
+        'settings_linux_input_compositor_unavailable',
+      ],
+      [{ inputBackend: 'unavailable' }, 'inputBackend', 'settings_linux_input_no_backend'],
+      [
+        { nativeWayland: true, displayMode: 'wayland', clipboardBackend: 'wl-clipboard', wlClipboardAvailable: false },
+        'clipboardBackend',
+        'settings_linux_clipboard_wl_unavailable',
+      ],
+      [
+        {
+          nativeWayland: true,
+          displayMode: 'wayland',
+          clipboardBackend: 'compositor',
+          compositorClipboardAvailable: false,
+        },
+        'clipboardBackend',
+        'settings_linux_clipboard_compositor_unavailable',
+      ],
+      [
+        { nativeWayland: true, displayMode: 'wayland', shortcutBackend: 'electron' },
+        'shortcutBackend',
+        'settings_linux_shortcuts_electron_wayland',
+      ],
+      [
+        { shortcutBackend: 'evdev', evdevReadable: false },
+        'shortcutBackend',
+        'settings_linux_shortcuts_evdev_unreadable',
+      ],
+      [
+        { displayModeSelected: 'x11', xwaylandAvailable: false },
+        'displayMode',
+        'settings_linux_display_xwayland_missing',
+      ],
+    ]
+
+    for (const [overrides, settingId, messageKey] of cases) {
+      const notices = evaluateLinuxSettingsRules(facts(overrides)).noticesBySetting[settingId]
+      expect(notices?.map((notice) => notice.messageKey)).toContain(messageKey)
+    }
+  })
+
+  it('stays quiet when the selected backend is usable', () => {
+    const notices = evaluateLinuxSettingsRules(
+      facts({
+        nativeWayland: true,
+        displayMode: 'wayland',
+        displayModeSelected: 'wayland',
+        nativeOverlay: true,
+        desktopSupportsLayerShell: true,
+        inputBackend: 'ydotool',
+        clipboardBackend: 'compositor',
+        shortcutBackend: 'evdev',
+        ydotoolAvailable: true,
+        compositorClipboardAvailable: true,
+        evdevReadable: true,
+      }),
+    )
+    expect(notices.noticesBySetting).toEqual({})
+  })
+
+  it('warns when layer-shell has no exact geometry provider', () => {
+    const approximate = evaluateLinuxSettingsRules(facts({ desktopGeometryApproximate: true }))
+    expect(approximate.noticesBySetting.desktopEnvironment?.map((notice) => notice.messageKey)).toEqual([
+      'settings_linux_desktop_geometry_approximate',
+    ])
+  })
+
+  it('explains a Wayland desktop without a layer-shell path', () => {
+    const unsupported = evaluateLinuxSettingsRules(facts({ nativeWayland: true, desktopSupportsLayerShell: false }))
+    expect(unsupported.noticesBySetting.desktopEnvironment?.map((notice) => notice.messageKey)).toEqual([
+      'settings_linux_desktop_no_layer_shell',
+    ])
+
+    const supported = evaluateLinuxSettingsRules(facts({ nativeWayland: true, desktopSupportsLayerShell: true }))
+    expect(supported.noticesBySetting.desktopEnvironment).toBeUndefined()
   })
 
   it('copies live facts into message params without translating them', () => {
@@ -149,16 +281,17 @@ describe('Linux settings rules', () => {
 
   it('exposes the desktop defaults through one accessor shared with boot', () => {
     expect(linuxDesktopDefaults('niri')).toEqual({ windowingMode: 'layer-shell', shortcutBackend: 'evdev' })
-    expect(linuxDesktopDefaults('xfce')).toEqual({ windowingMode: 'x11' })
+    expect(linuxDesktopDefaults('xfce')).toEqual({})
     expect(linuxDesktopDefaults('unknown')).toEqual({})
     expect(linuxDesktopDefaults('auto')).toEqual({})
   })
 
-  it('strips display-mode actions on every matrix rule while the selector is locked', () => {
+  it('leaves matrix notices without a display action and keeps actions on other settings', () => {
     const unlocked = evaluateLinuxSettingsRules(
       facts({ inputBackend: 'ydotool', displayMode: 'x11', displayLocked: false }),
     )
-    expect(unlocked.noticesBySetting.inputBackend?.[0]?.action?.kind).toBe('set-setting')
+    expect(unlocked.noticesBySetting.inputBackend?.[0]?.messageKey).toBe('settings_linux_input_wayland_required')
+    expect(unlocked.noticesBySetting.inputBackend?.[0]?.action).toBeUndefined()
 
     const locked = evaluateLinuxSettingsRules(
       facts({ inputBackend: 'ydotool', displayMode: 'x11', displayLocked: true }),
@@ -183,7 +316,7 @@ describe('Linux settings rules', () => {
       facts({ shortcutBackend: 'portal', displayMode: 'x11', displayLocked: false }),
     )
     expect(result.noticesBySetting.shortcutBackend?.[0]?.messageKey).toBe('settings_linux_shortcuts_wayland_required')
-    expect(result.noticesBySetting.shortcutBackend?.[0]?.action?.kind).toBe('set-setting')
+    expect(result.noticesBySetting.shortcutBackend?.[0]?.action).toBeUndefined()
 
     const locked = evaluateLinuxSettingsRules(
       facts({ shortcutBackend: 'portal', displayMode: 'x11', displayLocked: true }),

@@ -17,15 +17,23 @@ import { createUmbrielGeometryProvider } from './umbriel/geometry'
  * Compositor-specific geometry providers. Generic Wayland code receives only
  * this contract, never a compositor CLI or desktop profile branch.
  */
+const GEOMETRY_PROVIDERS: Record<
+  ConcreteLinuxDesktopPreference,
+  (env: PlatformEnv) => readonly WindowGeometryProvider[]
+> = {
+  // KWin's scripting tracker owns geometry instead of a provider.
+  'kde-plasma': () => [],
+  hyprland: (env) => [createHyprlandGeometryProvider(env)],
+  niri: (env) => [createNiriGeometryProvider(env)],
+  sway: (env) => [createSwayGeometryProvider(env)],
+  umbriel: () => [createUmbrielGeometryProvider()],
+}
+
 export function linuxGeometryProviders(
   desktop?: ConcreteLinuxDesktopPreference,
   env = currentEnv(),
 ): readonly WindowGeometryProvider[] {
-  const providers: WindowGeometryProvider[] = [createUmbrielGeometryProvider()]
-  if (desktop === 'sway') providers.unshift(createSwayGeometryProvider(env))
-  if (desktop === 'niri') providers.unshift(createNiriGeometryProvider(env))
-  if (desktop === 'hyprland') providers.unshift(createHyprlandGeometryProvider(env))
-  return providers
+  return desktop ? GEOMETRY_PROVIDERS[desktop](env) : []
 }
 
 /**
@@ -44,29 +52,30 @@ function tilerAdapter(
   return {
     desktop,
     geometryProviders: () => linuxGeometryProviders(desktop),
-    ...(desktop ? { defaults: { windowingMode: 'layer-shell' } } : {}),
+    ...(desktop ? { defaults: { windowingMode: 'layer-shell' }, exactGeometry: true } : {}),
     ...extra,
   }
+}
+
+/** Exhaustive by design: adding a concrete desktop to the contract fails this
+ *  table (and the geometry table above) until it is registered. */
+const DESKTOP_ADAPTERS: Record<ConcreteLinuxDesktopPreference, LinuxDesktopAdapter> = {
+  'kde-plasma': kwinDesktopAdapter,
+  hyprland: tilerAdapter('hyprland', {
+    detectGameMode: detectHyprlandGameMode,
+    x11Overlay: hyprlandX11Overlay,
+  }),
+  niri: tilerAdapter('niri', {
+    defaults: { windowingMode: 'layer-shell', shortcutBackend: 'evdev' },
+  }),
+  sway: tilerAdapter('sway'),
+  umbriel: tilerAdapter('umbriel'),
 }
 
 /** Adapter for a resolved desktop profile. Never returns null: an unknown or
  *  Auto profile uses the generic adapter with no desktop-specific hooks. */
 export function linuxDesktopAdapter(desktop?: ConcreteLinuxDesktopPreference): LinuxDesktopAdapter {
-  switch (desktop) {
-    case 'kde-plasma':
-      return kwinDesktopAdapter
-    case 'niri':
-      return tilerAdapter('niri', {
-        defaults: { windowingMode: 'layer-shell', shortcutBackend: 'evdev' },
-      })
-    case 'hyprland':
-      return tilerAdapter('hyprland', {
-        detectGameMode: detectHyprlandGameMode,
-        x11Overlay: hyprlandX11Overlay,
-      })
-    default:
-      return tilerAdapter(desktop)
-  }
+  return desktop ? DESKTOP_ADAPTERS[desktop] : tilerAdapter()
 }
 
 /** Adapter for a session detected only as a generic `wayland`/`x11` type.
@@ -76,18 +85,24 @@ export function linuxDesktopAdapterForSession(env: PlatformEnv): LinuxDesktopAda
   return isKWinSession(env) ? kwinDesktopAdapter : tilerAdapter()
 }
 
+/** True when the profile can report exact window bounds for a layer surface.
+ *  Without it, native-Wayland games only have the monitor fallback. */
+export function linuxDesktopHasExactGeometry(desktop?: ConcreteLinuxDesktopPreference): boolean {
+  return linuxDesktopAdapter(desktop).exactGeometry === true
+}
+
+/** Detected-only keys intentionally absent here have no compositor probe. */
+const DETECTED_ADAPTERS: Partial<Record<DesktopEnvironment, ConcreteLinuxDesktopPreference>> = {
+  kde: 'kde-plasma',
+  hyprland: 'hyprland',
+  niri: 'niri',
+  sway: 'sway',
+  umbriel: 'umbriel',
+}
+
 function adapterForDetected(desktop: DesktopEnvironment): LinuxDesktopAdapter | undefined {
-  switch (desktop) {
-    case 'kde':
-      return linuxDesktopAdapter('kde-plasma')
-    case 'hyprland':
-    case 'niri':
-    case 'sway':
-    case 'umbriel':
-      return linuxDesktopAdapter(desktop)
-    default:
-      return undefined
-  }
+  const concrete = DETECTED_ADAPTERS[desktop]
+  return concrete ? linuxDesktopAdapter(concrete) : undefined
 }
 
 /** Compositor-backed game display mode for the PoE warning. Only desktops whose

@@ -25,17 +25,20 @@ describe('linux desktop adapter registry', () => {
   })
 
   it('contributes compositor geometry for tiling desktops', () => {
-    expect(providerIds(linuxDesktopAdapter('sway'))).toEqual(['sway', 'umbriel'])
-    expect(providerIds(linuxDesktopAdapter('niri'))).toEqual(['niri', 'umbriel'])
-    expect(providerIds(linuxDesktopAdapter('hyprland'))).toEqual(['hyprland', 'umbriel'])
+    expect(providerIds(linuxDesktopAdapter('sway'))).toEqual(['sway'])
+    expect(providerIds(linuxDesktopAdapter('niri'))).toEqual(['niri'])
+    expect(providerIds(linuxDesktopAdapter('hyprland'))).toEqual(['hyprland'])
     expect(providerIds(linuxDesktopAdapter('umbriel'))).toEqual(['umbriel'])
+    expect(linuxDesktopAdapter('hyprland').exactGeometry).toBe(true)
+    expect(linuxDesktopAdapter('kde-plasma').exactGeometry).toBe(true)
   })
 
   it('keeps the generic fallback for an unknown or Auto profile', () => {
     const adapter = linuxDesktopAdapter(undefined)
     expect(adapter.desktop).toBeUndefined()
     expect(adapter.layerShell).toBeUndefined()
-    expect(providerIds(adapter)).toEqual(['umbriel'])
+    expect(adapter.exactGeometry).toBeUndefined()
+    expect(providerIds(adapter)).toEqual([])
   })
 
   it('lets a compositor adapter claim a generically detected session', () => {

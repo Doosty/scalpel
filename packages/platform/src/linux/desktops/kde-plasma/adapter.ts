@@ -64,6 +64,8 @@ const layerShell: LayerShellIntegration = {
     screencopy: false,
     cursorRefresh: false,
     ydotoolInput: true,
+    // KWin owns typing through the tracker plus ydotoold, not the host keyboard.
+    nativeKeys: false,
     desktopCapturerSourcePickerUnsafe: true,
   }),
   stop: () => {
@@ -75,6 +77,7 @@ const layerShell: LayerShellIntegration = {
 export const kwinDesktopAdapter: LinuxDesktopAdapter = {
   desktop: 'kde-plasma',
   defaults: { windowingMode: 'layer-shell' },
+  exactGeometry: true,
   layerShell,
   startFocusTracking: startKWinFocusTracking,
 }

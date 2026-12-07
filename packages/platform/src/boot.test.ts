@@ -171,11 +171,14 @@ describe('platform boot helpers', () => {
     })
   })
 
-  it('uses the selected desktop profile for compositor geometry', () => {
+  it('ignores a stored desktop override and uses the detected profile', () => {
     mock.initLinuxLayerShellBackend.mockClear()
     mock.initLinuxLayerShellBackend.mockReturnValue(true)
-    const native = linuxEnv(['scalpel', '--ozone-platform=wayland'])
-    startNativeWaylandSupport(native, { desktopEnvironment: 'sway' })
+    const native = linuxEnv(['scalpel', '--ozone-platform=wayland'], {
+      WAYLAND_DISPLAY: 'wayland-1',
+      SWAYSOCK: '/run/user/1000/sway-ipc.sock',
+    })
+    startNativeWaylandSupport(native, { desktopEnvironment: 'kde-plasma' })
     expect(mock.initLinuxLayerShellBackend).toHaveBeenCalledWith(
       expect.objectContaining({ adapter: expect.objectContaining({ desktop: 'sway' }) }),
     )

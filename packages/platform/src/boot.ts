@@ -24,7 +24,11 @@ import {
 } from './linux/common/layer-shell/windowing'
 import { startWaylandFocusTracking } from './linux/common/wayland/focus'
 import { linuxDesktopAdapter, linuxDesktopAdapterForSession } from './linux/desktops'
-import { type LinuxDesktopPreference, toLinuxDesktopPreference } from './linux/linux-settings'
+import {
+  type LinuxDesktopPreference,
+  toLinuxDesktopFromEnvironment,
+  toLinuxDesktopPreference,
+} from './linux/linux-settings'
 import { linuxDesktopDefaults } from './linux/settings-rules'
 import { currentEnv, detectDesktopEnvironment, detectOperatingSystem, relaunchArgs } from './select'
 import type { PlatformEnv } from './types'
@@ -97,10 +101,11 @@ export function applyPlatformPreference(id: PlatformSettingId, value: unknown, e
   }
 }
 
-/** A selected desktop profile, or the detected one for Auto. */
+/** A selected desktop profile, or the detected one for Auto. Manual selection
+ *  currently reads as Auto, so the detected profile drives the adapter. */
 function effectiveLinuxDesktop(env: PlatformEnv, preference: unknown): LinuxDesktopPreference {
   const selected = toLinuxDesktopPreference(preference)
-  return selected === 'auto' ? toLinuxDesktopPreference(detectDesktopEnvironment(env)) : selected
+  return selected === 'auto' ? toLinuxDesktopFromEnvironment(detectDesktopEnvironment(env)) : selected
 }
 
 /** Install native-Wayland services once the boot Ozone mode is known, but

@@ -33,7 +33,15 @@ export type PlatformWindowingMode = 'auto' | 'x11' | 'window' | 'layer-shell'
 /** `auto` mirrors the display mode selected in Scalpel; `detect` uses live PoE
  *  detection from the compositor once the game opens. */
 export type PlatformGameDisplayModePreference = 'auto' | 'detect' | PlatformDisplayMode
-export type PlatformDesktopPreference = 'auto' | 'hyprland' | 'kde-plasma' | 'niri' | 'sway' | 'umbriel'
+/** Selectable concrete desktop profiles. Every Linux table derives from this
+ *  list so a new profile cannot be half-added. */
+export const CONCRETE_DESKTOP_IDS = ['kde-plasma', 'hyprland', 'niri', 'sway', 'umbriel'] as const
+export type ConcreteDesktopPreference = (typeof CONCRETE_DESKTOP_IDS)[number]
+export type PlatformDesktopPreference = 'auto' | ConcreteDesktopPreference
+
+export function isConcreteDesktopPreference(value: unknown): value is ConcreteDesktopPreference {
+  return typeof value === 'string' && (CONCRETE_DESKTOP_IDS as readonly string[]).includes(value)
+}
 /** Transport shape for the global-shortcut backend selector. The Linux package
  *  decides which values are meaningful on this host. */
 export type PlatformShortcutBackend = 'auto' | 'evdev' | 'portal' | 'electron'

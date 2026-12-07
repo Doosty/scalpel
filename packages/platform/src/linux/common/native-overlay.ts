@@ -73,6 +73,8 @@ export interface NativeOverlayServices {
     ydotoolInput: boolean
     /** Desktop capturer would open the compositor's interactive source picker. */
     desktopCapturerSourcePickerUnsafe: boolean
+    /** The host can type into the game (virtual keyboard or /dev/uinput). */
+    nativeKeys: boolean
   }
 }
 

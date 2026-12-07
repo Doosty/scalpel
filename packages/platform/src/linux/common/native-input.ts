@@ -1,5 +1,4 @@
 import { waylandNative } from 'electron-overlay-window'
-import { WaylandHost } from 'electron-overlay-window/dist/wayland/host'
 import {
   EventType,
   uIOhook as hook,
@@ -179,10 +178,10 @@ function resolveExternalTool(nativeWayland: boolean): ResolvedTool {
     return 'uiohook'
   }
   if (preference === 'compositor') {
-    // The compositor host's virtual keyboard is the only Wayland-native input
-    // path. Never fall back to uIOhook here: on a Wayland Ozone process its X11
+    // The compositor host's keyboard is the only Wayland-native input path.
+    // Never fall back to uIOhook here: on a Wayland Ozone process its X11
     // backend can call XChangeWindowAttributes on an invalid window and abort.
-    if (WaylandHost.get()?.features?.virtualKeyboard) {
+    if (nativeOverlayServices()?.features.nativeKeys) {
       logResolved('compositor', 'explicit-compositor')
       return 'compositor'
     }

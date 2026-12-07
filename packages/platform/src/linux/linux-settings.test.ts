@@ -17,6 +17,7 @@ import {
   linuxSettingsView,
   LINUX_SETTING_IDS,
   resolveLinuxClipboardBackend,
+  toLinuxDesktopFromEnvironment,
   toLinuxDesktopPreference,
   toLinuxGameDisplayModePreference,
 } from './linux-settings'
@@ -79,7 +80,8 @@ describe('linuxSettingsView', () => {
     const windowing = advanced.settings[1]
     expect(windowing.availability).toBe('available')
     expect(windowing.requiresRestart).toBe(true)
-    expect(windowing.options.map((option) => option.id)).toEqual(['auto', 'x11', 'window', 'layer-shell'])
+    // No detected desktop has a layer-shell path, so the option is not offered.
+    expect(windowing.options.map((option) => option.id)).toEqual(['auto', 'x11', 'window'])
 
     const input = advanced.settings[2]
     expect(input.availability).toBe('available')
@@ -193,7 +195,7 @@ describe('linuxSettingsView', () => {
     expect(noticeKeys(settings[1])).toEqual([])
   })
 
-  it('keeps the display switch action inline while the applied mode is still pending', () => {
+  it('shows the game-mode warning without a display switch action while the mode is pending', () => {
     const view = linuxSettingsView({
       env: env({ [MANAGED_OZONE_ENV]: '1' }, ['scalpel', '--ozone-platform=x11']),
       displayMode: 'wayland',
@@ -215,12 +217,6 @@ describe('linuxSettingsView', () => {
         messageKey: 'settings_linux_game_mode_mismatch',
         params: undefined,
         tone: 'warn',
-        action: {
-          kind: 'set-setting',
-          labelKey: 'settings_linux_game_mode_switch_wayland',
-          settingId: LINUX_SETTING_IDS.displayMode,
-          value: 'wayland',
-        },
       },
     ])
     expect(platformBanners(view, {})).toEqual([])
@@ -239,26 +235,25 @@ describe('linuxSettingsView', () => {
     expect(game.notices?.[0]?.action).toBeUndefined()
   })
 
-  it('offers only the supported desktop environments and applies them without a restart', () => {
+  it('shows the detected desktop read-only until manual overrides are verified', () => {
     expect(toLinuxDesktopPreference('gnome')).toBe('auto')
-    expect(toLinuxDesktopPreference('sway')).toBe('sway')
+    // Manual overrides are disabled, but detection still maps to an adapter.
+    expect(toLinuxDesktopPreference('sway')).toBe('auto')
+    expect(toLinuxDesktopFromEnvironment('sway')).toBe('sway')
 
     const auto = setting(LINUX_SETTING_IDS.desktopEnvironment)
     expect(auto.value).toBe('auto')
-    expect(auto.effectiveLabelKey).toBe('settings_linux_detecting')
+    expect(auto.availability).toBe('disabled')
+    expect(auto.effectiveLabelKey).toBe('settings_linux_desktop_unknown')
     expect(auto.requiresRestart).toBeUndefined()
-    expect(auto.options.map((option) => option.id)).toEqual([
-      'auto',
-      'kde-plasma',
-      'hyprland',
-      'niri',
-      'sway',
-      'umbriel',
-    ])
+    expect(auto.options.map((option) => option.id)).toEqual(['auto'])
+    expect(auto.options[0].labelKey).toBe('settings_linux_desktop_auto')
 
     const hyprland = linuxSettingsView({
       env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }),
     }).sections[1].settings[0]
+    expect(hyprland.value).toBe('auto')
+    expect(hyprland.availability).toBe('disabled')
     expect(hyprland.effectiveValue).toBe('hyprland')
     expect(hyprland.options[0].effectiveLabelKey).toBe('settings_linux_backend_hyprland')
     expect(noticeKeys(hyprland)).toEqual([])
@@ -271,24 +266,84 @@ describe('linuxSettingsView', () => {
     expect(sway.effectiveValue).toBe('sway')
     expect(sway.effectiveLabelKey).toBe('settings_linux_desktop_sway')
 
-    const conflict = linuxSettingsView({
+    // A stored override is ignored while manual selection is disabled, so the
+    // view can never disagree with the detected profile.
+    const stored = linuxSettingsView({
       env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }),
       desktopEnvironment: 'kde-plasma',
     }).sections[1].settings[0]
-    expect(noticeKeys(conflict)).toEqual(['settings_linux_desktop_mismatch'])
-    expect(conflict.notices?.[0]?.params).toEqual({
-      selectedLabelKey: 'settings_linux_desktop_kde',
-      detectedLabelKey: 'settings_linux_backend_hyprland',
-    })
-
-    const genericSession = linuxSettingsView({
-      env: env({ WAYLAND_DISPLAY: 'wayland-1' }),
-      desktopEnvironment: 'hyprland',
-    }).sections[1].settings[0]
-    expect(noticeKeys(genericSession)).toEqual([])
+    expect(stored.value).toBe('auto')
+    expect(stored.effectiveValue).toBe('hyprland')
+    expect(noticeKeys(stored)).toEqual([])
   })
 
-  it('shows detected Umbriel and generic sessions instead of a perpetual detecting state', () => {
+  it('hides layer-shell on desktops without a path and explains the fallback', () => {
+    const gnome = linuxSettingsView({
+      env: env({ XDG_CURRENT_DESKTOP: 'GNOME', WAYLAND_DISPLAY: 'wayland-1' }, ['scalpel', '--ozone-platform=wayland']),
+      displayMode: 'wayland',
+    })
+    const [desktop, windowing] = gnome.sections[1].settings
+    expect(desktop.effectiveLabelKey).toBe('settings_linux_desktop_gnome')
+    expect(noticeKeys(desktop)).toContain('settings_linux_desktop_no_layer_shell')
+    expect(windowing.options.map((option) => option.id)).toEqual(['auto', 'x11', 'window'])
+    // Without a layer-shell host, Auto is a regular window on Wayland.
+    expect(windowing.appliedValue).toBe('window')
+
+    const hyprland = linuxSettingsView({
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }, ['scalpel', '--ozone-platform=wayland']),
+      displayMode: 'wayland',
+      layerShellCapability: { available: true },
+    })
+    expect(hyprland.sections[1].settings[1].options.map((option) => option.id)).toEqual([
+      'auto',
+      'x11',
+      'window',
+      'layer-shell',
+    ])
+    expect(noticeKeys(hyprland.sections[1].settings[0])).toEqual([])
+  })
+
+  it('detects COSMIC and uses the generic layer-shell path', () => {
+    const view = linuxSettingsView({
+      env: env({ XDG_CURRENT_DESKTOP: 'COSMIC', WAYLAND_DISPLAY: 'wayland-1' }, [
+        'scalpel',
+        '--ozone-platform=wayland',
+      ]),
+      displayMode: 'wayland',
+      layerShellCapability: { available: true },
+    })
+    const [desktop, windowing] = view.sections[1].settings
+    expect(desktop.effectiveLabelKey).toBe('settings_linux_desktop_cosmic')
+    // COSMIC has no geometry IPC of its own.
+    expect(noticeKeys(desktop)).toEqual(['settings_linux_desktop_geometry_approximate'])
+    expect(windowing.options.map((option) => option.id)).toEqual(['auto', 'x11', 'window', 'layer-shell'])
+    expect(windowing.appliedValue).toBe('layer-shell')
+  })
+
+  it('warns when a layer-shell desktop cannot report exact geometry', () => {
+    const wayland = env({ WAYLAND_DISPLAY: 'wayland-1' }, ['scalpel', '--ozone-platform=wayland'])
+    const base = {
+      env: wayland,
+      displayMode: 'wayland',
+      layerShellCapability: { available: true },
+    } as const
+
+    const generic = linuxSettingsView(base).sections[1].settings[0]
+    expect(generic.effectiveLabelKey).toBe('settings_linux_mode_wayland')
+    expect(noticeKeys(generic)).toContain('settings_linux_desktop_geometry_approximate')
+
+    const hyprland = linuxSettingsView({
+      ...base,
+      env: env({ HYPRLAND_INSTANCE_SIGNATURE: 'abc' }, ['scalpel', '--ozone-platform=wayland']),
+    }).sections[1].settings[0]
+    expect(noticeKeys(hyprland)).toEqual([])
+
+    // A regular window does not need exact game bounds.
+    const windowed = linuxSettingsView({ ...base, windowingMode: 'window' }).sections[1].settings[0]
+    expect(noticeKeys(windowed)).toEqual([])
+  })
+
+  it('shows detected Umbriel and generic sessions instead of an unknown state', () => {
     const umbriel = linuxSettingsView({ env: env({ XDG_CURRENT_DESKTOP: 'umbriel' }) }).sections[1].settings[0]
     expect(umbriel).toMatchObject({
       effectiveValue: 'umbriel',
@@ -423,7 +478,7 @@ describe('linuxSettingsView', () => {
     expect(noticeKeys(auto)).toEqual([])
 
     const explicit = linuxSettingsView({
-      env: env(),
+      env: env({ XDG_CURRENT_DESKTOP: 'KDE' }),
       displayMode: 'wayland',
       windowingMode: 'layer-shell',
       layerShellCapability: { available: true },
@@ -437,7 +492,7 @@ describe('linuxSettingsView', () => {
 
   it('warns inline instead of forcing Ozone when layer shell is selected on X11', () => {
     const view = linuxSettingsView({
-      env: env(),
+      env: env({ XDG_CURRENT_DESKTOP: 'KDE' }),
       displayMode: 'x11',
       windowingMode: 'layer-shell',
       layerShellCapability: { available: true },
@@ -451,12 +506,6 @@ describe('linuxSettingsView', () => {
         messageKey: 'settings_linux_windowing_wayland_required',
         params: undefined,
         tone: 'warn',
-        action: {
-          kind: 'set-setting',
-          labelKey: 'settings_linux_game_mode_switch_wayland',
-          settingId: LINUX_SETTING_IDS.displayMode,
-          value: 'wayland',
-        },
       },
     ])
     expect(platformBanners(view, {})).toEqual([])
@@ -464,7 +513,7 @@ describe('linuxSettingsView', () => {
     // A user-supplied Ozone flag still controls the display selector; do not
     // offer an action the settings handler would reject.
     const locked = linuxSettingsView({
-      env: env({}, ['scalpel', '--ozone-platform=x11']),
+      env: env({ XDG_CURRENT_DESKTOP: 'KDE' }, ['scalpel', '--ozone-platform=x11']),
       windowingMode: 'layer-shell',
       layerShellCapability: { available: true },
     }).sections[1].settings[1]
@@ -474,7 +523,7 @@ describe('linuxSettingsView', () => {
 
   it('falls back to a regular window with a translated reason when the layer-shell host is unavailable', () => {
     const windowing = linuxSettingsView({
-      env: env({}, ['scalpel', '--ozone-platform=wayland']),
+      env: env({ XDG_CURRENT_DESKTOP: 'KDE' }, ['scalpel', '--ozone-platform=wayland']),
       displayMode: 'wayland',
       windowingMode: 'layer-shell',
       layerShellCapability: { available: false, reasonKey: 'settings_linux_unavailable_hint' },
@@ -504,12 +553,8 @@ describe('linuxSettingsView', () => {
     expect(noticeKeys(byId(LINUX_SETTING_IDS.clipboardBackend)!)).toEqual(['settings_linux_clipboard_wayland_required'])
     expect(noticeKeys(byId(LINUX_SETTING_IDS.inputBackend)!)).toEqual(['settings_linux_input_wayland_required'])
     expect(noticeKeys(byId(LINUX_SETTING_IDS.shortcutBackend)!)).toEqual(['settings_linux_shortcuts_wayland_required'])
-    // The offer-to-switch action survives while the display selector is free.
-    expect(byId(LINUX_SETTING_IDS.clipboardBackend)?.notices?.[0]?.action).toMatchObject({
-      kind: 'set-setting',
-      settingId: LINUX_SETTING_IDS.displayMode,
-      value: 'wayland',
-    })
+    // The notices no longer carry a display switch action.
+    expect(byId(LINUX_SETTING_IDS.clipboardBackend)?.notices?.[0]?.action).toBeUndefined()
   })
 
   it('judges Auto by its resolved backend and stays quiet when the guess is workable', () => {
@@ -531,8 +576,8 @@ describe('linuxSettingsView', () => {
     expect(noticeKeys(shortcut)).toEqual([])
   })
 
-  it('suggests switching to Wayland when X11 leaves this desktop layer shell unused', () => {
-    const kdeEnv = env({ XDG_CURRENT_DESKTOP: 'KDE', WAYLAND_DISPLAY: 'wayland-1' })
+  it('suggests Wayland when X11 leaves this desktop layer shell unused, without an action', () => {
+    const kdeEnv = env({ XDG_CURRENT_DESKTOP: 'KDE', WAYLAND_DISPLAY: 'wayland-1', DISPLAY: ':0' })
     const view = linuxSettingsView({
       env: kdeEnv,
       displayMode: 'x11',
@@ -540,20 +585,36 @@ describe('linuxSettingsView', () => {
     })
     const display = view.sections[0].settings[0]
     expect(noticeKeys(display)).toEqual(['settings_linux_display_layer_shell_suggested'])
-    expect(display.notices?.[0]?.action).toMatchObject({
-      kind: 'set-setting',
-      settingId: LINUX_SETTING_IDS.displayMode,
-      value: 'wayland',
-    })
+    expect(display.notices?.[0]?.action).toBeUndefined()
 
-    // An explicit layer-shell selection already warns that it needs Wayland.
+    // Selecting Wayland hides the nudge while the restart is pending.
+    const pending = linuxSettingsView({
+      env: kdeEnv,
+      nativeWayland: false,
+      displayMode: 'wayland',
+      layerShellCapability: { available: true, backendId: 'kwin-layer-shell' },
+    })
+    expect(noticeKeys(pending.sections[0].settings[0])).toEqual([])
+
+    // Switching a running Wayland session back to X11 brings the nudge back
+    // before the restart.
+    const backToX11 = linuxSettingsView({
+      env: kdeEnv,
+      nativeWayland: true,
+      displayMode: 'x11',
+      layerShellCapability: { available: true, backendId: 'kwin-layer-shell' },
+    })
+    expect(noticeKeys(backToX11.sections[0].settings[0])).toEqual(['settings_linux_display_layer_shell_suggested'])
+
+    // An explicit layer-shell selection on X11 also shows the display nudge:
+    // the warning explains why the mode fails, the nudge how to fix it.
     const explicit = linuxSettingsView({
       env: kdeEnv,
       displayMode: 'x11',
       windowingMode: 'layer-shell',
       layerShellCapability: { available: true, backendId: 'kwin-layer-shell' },
     })
-    expect(noticeKeys(explicit.sections[0].settings[0])).toEqual([])
+    expect(noticeKeys(explicit.sections[0].settings[0])).toEqual(['settings_linux_display_layer_shell_suggested'])
     expect(noticeKeys(explicit.sections[1].settings[1])).toEqual(['settings_linux_windowing_wayland_required'])
 
     // A desktop whose Auto guess is X11 gets no layer-shell nudge.

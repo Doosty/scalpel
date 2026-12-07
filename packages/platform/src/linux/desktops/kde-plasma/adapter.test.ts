@@ -58,6 +58,7 @@ describe('KWin desktop adapter', () => {
       selectPopups: true,
       ydotoolInput: false,
       desktopCapturerSourcePickerUnsafe: false,
+      nativeKeys: true,
     }
     expect(kwinDesktopAdapter.layerShell?.features?.(base)).toEqual({
       screencopy: false,
@@ -65,6 +66,7 @@ describe('KWin desktop adapter', () => {
       selectPopups: true,
       ydotoolInput: true,
       desktopCapturerSourcePickerUnsafe: true,
+      nativeKeys: false,
     })
   })
 

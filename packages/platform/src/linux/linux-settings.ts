@@ -1,4 +1,10 @@
-import { PLATFORM_SETTING_IDS } from '../common/platform-settings'
+import {
+  CONCRETE_DESKTOP_IDS,
+  isConcreteDesktopPreference,
+  PLATFORM_SETTING_IDS,
+  type ConcreteDesktopPreference,
+  type PlatformDesktopPreference,
+} from '../common/platform-settings'
 import type {
   PlatformSettingDescriptor,
   PlatformSettingsSection,
@@ -26,7 +32,7 @@ import {
 import { linuxCompositorClipboardAvailable } from './common/clipboard'
 import { toLinuxClipboardBackend, type LinuxClipboardBackend } from './common/clipboard-backend'
 import { toLinuxInputBackend, type LinuxInputBackend } from './common/input-backend'
-import { preferredTool } from './common/key-injection'
+import { injectionToolAvailable, preferredTool } from './common/key-injection'
 import {
   portalShortcutsUnavailable,
   evdevKeyboardsReadable,
@@ -35,6 +41,8 @@ import {
   type LinuxShortcutBackend,
 } from './common/global-shortcuts'
 import { nativeOverlayActive, nativeOverlayServices } from './common/native-overlay'
+import { hasWaylandClipboardTools } from './common/wayland/clipboard'
+import { linuxDesktopHasExactGeometry } from './desktops'
 import {
   evaluateLinuxSettingsRules,
   linuxDesktopDefaults,
@@ -48,9 +56,8 @@ export const LINUX_SETTING_IDS = PLATFORM_SETTING_IDS
 export type LinuxGameDisplayMode = 'x11' | 'wayland'
 export type LinuxGameDisplayModePreference = 'auto' | 'detect' | LinuxGameDisplayMode
 
-const DESKTOP_PREFERENCE_IDS = ['kde-plasma', 'hyprland', 'niri', 'sway', 'umbriel'] as const
-export type ConcreteLinuxDesktopPreference = (typeof DESKTOP_PREFERENCE_IDS)[number]
-export type LinuxDesktopPreference = 'auto' | ConcreteLinuxDesktopPreference
+export type ConcreteLinuxDesktopPreference = ConcreteDesktopPreference
+export type LinuxDesktopPreference = PlatformDesktopPreference
 
 export interface LinuxSettingsInput {
   env?: PlatformEnv
@@ -102,11 +109,12 @@ const DESKTOP_DETECTED_LABEL_KEYS: Record<DesktopEnvironment, string> = {
   niri: DESKTOP_LABEL_KEYS.niri,
   sway: DESKTOP_LABEL_KEYS.sway,
   umbriel: DESKTOP_LABEL_KEYS.umbriel,
+  cosmic: 'settings_linux_desktop_cosmic',
   gnome: 'settings_linux_desktop_gnome',
   xfce: 'settings_linux_desktop_xfce',
   wayland: 'settings_linux_mode_wayland',
   x11: 'settings_linux_mode_x11',
-  unknown: 'settings_linux_detecting',
+  unknown: 'settings_linux_desktop_unknown',
 }
 
 type ConcreteLinuxWindowingMode = Exclude<PlatformWindowingMode, 'auto'>
@@ -166,23 +174,23 @@ const INPUT_HINT_KEYS: Record<EffectiveLinuxInputBackend, string> = {
 }
 
 /** Only named desktops we expose in the selector are confident detections. */
-const CONFIDENT_DESKTOP_PREFERENCES = new Set<LinuxDesktopPreference>(DESKTOP_PREFERENCE_IDS)
+const CONFIDENT_DESKTOP_PREFERENCES = new Set<LinuxDesktopPreference>(CONCRETE_DESKTOP_IDS)
 
 export function toLinuxGameDisplayModePreference(value: unknown): LinuxGameDisplayModePreference {
   return value === 'auto' || value === 'detect' || value === 'x11' || value === 'wayland' ? value : 'auto'
 }
 
-export function toLinuxDesktopPreference(value: unknown): LinuxDesktopPreference {
-  if (value === 'kde') return 'kde-plasma'
-  if (typeof value === 'string' && (DESKTOP_PREFERENCE_IDS as readonly string[]).includes(value)) {
-    return value as ConcreteLinuxDesktopPreference
-  }
-  // Options removed for now (and legacy values) read as Auto until re-added.
+/** Saved desktop selection. Manual overrides are disabled until each desktop's
+ *  geometry and overlay paths are verified, so every stored value reads Auto.
+ *  Use `toLinuxDesktopFromEnvironment` for a detected session. */
+export function toLinuxDesktopPreference(_value: unknown): LinuxDesktopPreference {
   return 'auto'
 }
 
-function desktopPreferenceFromEnvironment(desktop: DesktopEnvironment): LinuxDesktopPreference {
-  return toLinuxDesktopPreference(desktop)
+/** Maps a detected session to the adapter profile that owns its behavior. */
+export function toLinuxDesktopFromEnvironment(desktop: DesktopEnvironment): LinuxDesktopPreference {
+  if (desktop === 'kde') return 'kde-plasma'
+  return isConcreteDesktopPreference(desktop) ? desktop : 'auto'
 }
 
 /** The mode the settings UI shows. An explicit launch flag is authoritative;
@@ -242,8 +250,8 @@ interface DesktopResolution {
 
 function desktopResolution(input: LinuxSettingsInput, env: PlatformEnv): DesktopResolution {
   const detectedEnvironment = input.detectedDesktop ?? detectDesktopEnvironment(env)
-  const detected = desktopPreferenceFromEnvironment(detectedEnvironment)
-  const detectedLabelKey = DESKTOP_DETECTED_LABEL_KEYS[detectedEnvironment] ?? 'settings_linux_detecting'
+  const detected = toLinuxDesktopFromEnvironment(detectedEnvironment)
+  const detectedLabelKey = DESKTOP_DETECTED_LABEL_KEYS[detectedEnvironment] ?? 'settings_linux_desktop_unknown'
   const selected = toLinuxDesktopPreference(input.desktopEnvironment)
   const effective = selected === 'auto' ? detected : selected
   const resolved = effective === 'auto' ? undefined : effective
@@ -349,20 +357,17 @@ function desktopSetting(desktop: DesktopResolution, rules: LinuxSettingsRulesRes
     id: LINUX_SETTING_IDS.desktopEnvironment,
     labelKey: 'settings_linux_desktop_heading',
     value: desktop.selected,
+    // Read-only until manual overrides can guarantee the geometry and overlay
+    // paths they claim. Detection still drives the adapter and defaults.
     options: [
       {
         id: 'auto',
-        labelKey: 'settings_linux_game_mode_auto',
+        labelKey: 'settings_linux_desktop_auto',
         hintKey: 'settings_linux_desktop_hint',
-        effectiveLabelKey: desktop.effectiveLabelKey,
+        effectiveLabelKey: desktop.detectedLabelKey,
       },
-      ...DESKTOP_PREFERENCE_IDS.map((id) => ({
-        id,
-        labelKey: DESKTOP_LABEL_KEYS[id],
-        hintKey: 'settings_linux_desktop_hint',
-      })),
     ],
-    availability: 'available',
+    availability: 'disabled',
     hintKey: 'settings_linux_desktop_hint',
     appliedValue: desktop.resolved,
     notices: rules.noticesBySetting[LINUX_SETTING_IDS.desktopEnvironment],
@@ -464,7 +469,12 @@ export function resolveLinuxInputBackend(
   if (preference !== 'auto') return preference
   if (!nativeWayland) return 'uiohook'
   const overlay = nativeOverlayServices()
-  if (overlay) return overlay.features.ydotoolInput ? 'ydotool' : 'compositor'
+  if (overlay) {
+    if (overlay.features.ydotoolInput) return 'ydotool'
+    // A layer-shell host does not imply a keyboard: some adapters type through
+    // ydotool, and a host without virtual keyboard or uinput cannot type.
+    if (overlay.features.nativeKeys) return 'compositor'
+  }
   return preferredTool('auto') ?? 'unavailable'
 }
 
@@ -500,6 +510,7 @@ function windowingSetting(
   resolved: LinuxWindowingResolution,
   auto: LinuxWindowingResolution,
   rules: LinuxSettingsRulesResult,
+  layerShellSupported: boolean,
 ): PlatformSettingDescriptor {
   return {
     id: LINUX_SETTING_IDS.windowingMode,
@@ -514,11 +525,17 @@ function windowingSetting(
       },
       { id: 'x11', labelKey: WINDOWING_LABEL_KEYS.x11, hintKey: WINDOWING_HINT_KEYS.x11 },
       { id: 'window', labelKey: WINDOWING_LABEL_KEYS.window, hintKey: WINDOWING_HINT_KEYS.window },
-      {
-        id: 'layer-shell',
-        labelKey: WINDOWING_LABEL_KEYS['layer-shell'],
-        hintKey: WINDOWING_HINT_KEYS['layer-shell'],
-      },
+      // Desktops like GNOME have no layer-shell path at all; offering it would
+      // only produce an option that can never apply.
+      ...(layerShellSupported
+        ? [
+            {
+              id: 'layer-shell',
+              labelKey: WINDOWING_LABEL_KEYS['layer-shell'],
+              hintKey: WINDOWING_HINT_KEYS['layer-shell'],
+            },
+          ]
+        : []),
     ],
     availability: 'available',
     hintKey: preference === 'auto' ? undefined : WINDOWING_HINT_KEYS[preference],
@@ -557,29 +574,35 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
   // defaults map plus live capability facts. Explicit selections always win,
   // and the user can override any selector — incompatible combinations then
   // surface as inline warnings from the rules below.
-  const desktopDefaults = linuxDesktopDefaults(desktop.selected === 'auto' ? detectedEnvironment : desktop.selected)
+  const desktopDefaults = linuxDesktopDefaults(detectedEnvironment)
   const suggestedMode = toLinuxWindowingMode(desktopDefaults.windowingMode)
-  // Only claim "this desktop supports the native overlay" where a layer-shell
-  // path actually exists. GNOME is in the defaults map but has no
-  // wlr-layer-shell, so it must not get the X11 switch nudge.
-  const effectiveDesktopKey = desktop.selected === 'auto' ? detectedEnvironment : desktop.selected
-  const desktopSuggestsLayerShell =
-    suggestedMode === 'layer-shell' &&
-    ['kde-plasma', 'kde', 'hyprland', 'niri', 'sway', 'umbriel', 'wayland'].includes(effectiveDesktopKey)
+  // The adapter/defaults model is the single source of truth: only profiles
+  // with a layer-shell path get the option and the X11 switch nudge.
+  const desktopSupportsLayerShell = suggestedMode === 'layer-shell'
+  // Do not keep a stored layer-shell selection on a desktop that cannot use it.
+  const effectiveWindowingPreference =
+    windowingPreference === 'layer-shell' && !desktopSupportsLayerShell ? 'auto' : windowingPreference
   const windowingFacts: LinuxWindowingFacts = {
     displayMode: activeDisplayMode,
     nativeWayland,
     layerShell: capability,
     defaultMode: suggestedMode === 'auto' ? undefined : suggestedMode,
   }
-  const resolved = resolveLinuxWindowingMode(windowingPreference, windowingFacts)
+  const resolved = resolveLinuxWindowingMode(effectiveWindowingPreference, windowingFacts)
   const auto = resolveLinuxWindowingMode('auto', windowingFacts)
+  // A layer surface needs exact bounds. Profiles without a provider still
+  // attach to the game's monitor through foreign-toplevel outputs, but a
+  // native-Wayland game in a window would be misaligned; say so instead of
+  // pretending the geometry is exact.
+  const desktopGeometryApproximate =
+    nativeWayland && resolved.mode === 'layer-shell' && !linuxDesktopHasExactGeometry(desktop.resolved)
 
   const suggestedShortcut = toLinuxShortcutBackend(desktopDefaults.shortcutBackend)
+  const evdevReadable = evdevKeyboardsReadable()
   const shortcutFacts = {
     nativeWayland,
     nativeOverlay,
-    evdevReadable: evdevKeyboardsReadable(),
+    evdevReadable,
     defaultBackend: suggestedShortcut === 'auto' ? undefined : suggestedShortcut,
   }
   const shortcutResolved = resolveLinuxShortcutBackend(shortcutPreference, shortcutFacts)
@@ -594,16 +617,31 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
   const inputResolved = resolveLinuxInputBackend(inputPreference, nativeWayland)
   const inputAuto = resolveLinuxInputBackend('auto', nativeWayland)
 
+  // Availability facts: the view warns about the selected backend, so it must
+  // know what the runtime would actually be able to use on this host.
+  const compositorKeyboardAvailable = nativeWayland && nativeOverlayServices()?.features.nativeKeys === true
+  const ydotoolAvailable =
+    nativeWayland && (inputPreference === 'auto' || inputPreference === 'ydotool') && injectionToolAvailable('ydotool')
+  // Auto only uses wtype when ydotool is missing, so probe it only then.
+  const wtypeAvailable =
+    nativeWayland &&
+    (inputPreference === 'wtype' || (inputPreference === 'auto' && !ydotoolAvailable)) &&
+    injectionToolAvailable('wtype')
+  const wlClipboardSelected = clipboardPreference === 'auto' || clipboardPreference === 'wl-clipboard'
+  const wlClipboardAvailable = nativeWayland && wlClipboardSelected && hasWaylandClipboardTools()
+  const xwaylandAvailable = Boolean(env.env.DISPLAY)
+
   // Rules judge effective backends, never the `auto` placeholder: an Auto
   // choice that resolves to a listed value warns exactly like an explicit one.
   // Windowing is the one exception: an explicit layer-shell that the resolver
   // coerces away must still warn, so an explicit choice feeds the requested mode.
   const facts: LinuxSettingsFacts = {
     displayMode: activeDisplayMode,
+    displayModeSelected: selectedDisplayMode(input, env),
     gameDisplayMode: game.preference,
     desktopEnvironment: desktop.selected,
     detectedDesktopEnvironment: detectedEnvironment,
-    windowingMode: windowingPreference === 'auto' ? resolved.mode : windowingPreference,
+    windowingMode: effectiveWindowingPreference === 'auto' ? resolved.mode : effectiveWindowingPreference,
     inputBackend: inputResolved,
     clipboardBackend: clipboardResolved,
     shortcutBackend: shortcutResolved,
@@ -612,7 +650,15 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
     portalUnavailable: portalShortcutsUnavailable(),
     layerShellAvailable: capability.available,
     layerShellReasonKey: capability.reasonKey,
-    desktopSuggestsLayerShell,
+    desktopSupportsLayerShell,
+    desktopGeometryApproximate,
+    xwaylandAvailable,
+    evdevReadable,
+    ydotoolAvailable,
+    wtypeAvailable,
+    compositorKeyboardAvailable,
+    compositorClipboardAvailable,
+    wlClipboardAvailable,
     displayLocked: game.displayLocked,
     gameModeMismatch: game.mismatch,
     desktopMismatch: desktop.mismatch,
@@ -632,7 +678,7 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
     collapsed: true,
     settings: [
       desktopSetting(desktop, rules),
-      windowingSetting(windowingPreference, resolved, auto, rules),
+      windowingSetting(effectiveWindowingPreference, resolved, auto, rules, desktopSupportsLayerShell),
       inputSetting(inputPreference, inputResolved, inputAuto, rules),
       clipboardSetting(clipboardPreference, clipboardResolved, clipboardAuto, rules),
       shortcutSetting(shortcutPreference, shortcutResolved, shortcutAuto, rules),

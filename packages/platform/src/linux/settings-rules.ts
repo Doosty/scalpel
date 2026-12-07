@@ -1,5 +1,6 @@
 import { PLATFORM_SETTING_IDS } from '../common/platform-settings'
 import type {
+  ConcreteDesktopPreference,
   PlatformClipboardBackend,
   PlatformDesktopPreference,
   PlatformDisplayMode,
@@ -9,6 +10,7 @@ import type {
   PlatformShortcutBackend,
   PlatformWindowingMode,
 } from '../common/platform-settings'
+import type { DesktopEnvironment } from '../select'
 import { LINUX_SETTINGS_RULES, linuxDesktopDefaults } from './settings-rules-map'
 
 export { linuxDesktopDefaults }
@@ -23,7 +25,8 @@ export type LinuxSettingKey =
   | 'shortcutBackend'
 
 /** Detected desktops include session names that are not offered as choices. */
-export type LinuxDesktopKey = PlatformDesktopPreference | 'kde' | 'gnome' | 'xfce' | 'wayland' | 'x11' | 'unknown'
+/** Detected keys (`kde` rather than `kde-plasma`), selectable ids and Auto. */
+export type LinuxDesktopKey = DesktopEnvironment | ConcreteDesktopPreference | 'auto'
 
 export type LinuxSettingsFactKey =
   | LinuxSettingKey
@@ -33,7 +36,16 @@ export type LinuxSettingsFactKey =
   | 'portalUnavailable'
   | 'layerShellAvailable'
   | 'layerShellReasonKey'
-  | 'desktopSuggestsLayerShell'
+  | 'desktopSupportsLayerShell'
+  | 'desktopGeometryApproximate'
+  | 'xwaylandAvailable'
+  | 'evdevReadable'
+  | 'ydotoolAvailable'
+  | 'wtypeAvailable'
+  | 'compositorKeyboardAvailable'
+  | 'compositorClipboardAvailable'
+  | 'wlClipboardAvailable'
+  | 'displayModeSelected'
   | 'displayLocked'
   | 'gameModeMismatch'
   | 'desktopMismatch'
@@ -44,6 +56,8 @@ export type LinuxSettingsFactValue = string | boolean
 
 export interface LinuxSettingsFacts {
   readonly displayMode: PlatformDisplayMode
+  /** Saved display preference; unlike `displayMode` it changes before the restart. */
+  readonly displayModeSelected: PlatformDisplayMode
   readonly gameDisplayMode: PlatformGameDisplayModePreference
   readonly desktopEnvironment: PlatformDesktopPreference
   readonly detectedDesktopEnvironment: LinuxDesktopKey
@@ -57,8 +71,20 @@ export interface LinuxSettingsFacts {
   readonly portalUnavailable: boolean
   readonly layerShellAvailable: boolean
   readonly layerShellReasonKey?: string
-  /** This desktop's Auto profile prefers layer-shell (so X11 leaves it unused). */
-  readonly desktopSuggestsLayerShell: boolean
+  /** This desktop has a layer-shell path (its Auto profile prefers it). */
+  readonly desktopSupportsLayerShell: boolean
+  /** Layer-shell is active but the desktop cannot report exact game bounds. */
+  readonly desktopGeometryApproximate: boolean
+  /** An X server (XWayland on native Wayland) can host the X11 overlay. */
+  readonly xwaylandAvailable: boolean
+  readonly evdevReadable: boolean
+  readonly ydotoolAvailable: boolean
+  readonly wtypeAvailable: boolean
+  /** A native overlay host can type into the game. */
+  readonly compositorKeyboardAvailable: boolean
+  /** A compositor clipboard (data-control or overlay) is available. */
+  readonly compositorClipboardAvailable: boolean
+  readonly wlClipboardAvailable: boolean
   readonly displayLocked: boolean
   readonly gameModeMismatch: boolean
   readonly desktopMismatch: boolean

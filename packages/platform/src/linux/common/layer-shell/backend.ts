@@ -168,6 +168,9 @@ export function initLinuxLayerShellBackend(options: LinuxLayerShellBackendOption
       selectPopups: settings.selectPopups,
       ydotoolInput: false,
       desktopCapturerSourcePickerUnsafe: false,
+      // The probe already established that one of these can type; keep the
+      // answer as a feature so the settings view does not re-probe the host.
+      nativeKeys: Boolean(support.features?.virtualKeyboard || support.features?.uinput),
     }
     const services: NativeOverlayServices = {
       id: backendId,

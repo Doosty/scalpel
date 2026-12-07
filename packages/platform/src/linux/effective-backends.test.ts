@@ -51,12 +51,12 @@ describe('resolveLinuxEffectiveBackendsSnapshot', () => {
     })
   })
 
-  it('uses the selected desktop default for Auto shortcuts', () => {
+  it('uses the detected desktop default for Auto shortcuts', () => {
     expect(
       resolveLinuxEffectiveBackendsSnapshot({
         env: linuxEnv(['--ozone-platform=wayland']),
         displayMode: 'wayland',
-        desktopEnvironment: 'niri',
+        detectedDesktop: 'niri',
       })?.shortcuts,
     ).toEqual({ preference: 'auto', resolved: 'evdev' })
   })

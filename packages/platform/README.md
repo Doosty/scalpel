@@ -45,7 +45,7 @@ regular-window mode wins over both.
 | `windows` | Windows | | electron-overlay-window | `desktopCapturer` |
 | `macos` | macOS | | electron-overlay-window | `desktopCapturer` |
 | `x11` | X11 / XWayland | | electron-overlay-window | `desktopCapturer` |
-| `layer-shell` | native Wayland (wlr layer-shell): Niri, Sway, Umbriel, Hyprland | `compositorFocus` | foreign toplevels + adapter geometry | wlr-screencopy |
+| `layer-shell` | native Wayland (wlr layer-shell): COSMIC, Niri, Sway, Umbriel, Hyprland | `compositorFocus` | foreign toplevels + adapter geometry | wlr-screencopy |
 | `kwin-layer-shell` | KDE Plasma Wayland | `compositorFocus` | KWin DBus scripting bridge | none |
 | `window` | regular-window mode | `windowLocal` | electron-overlay-window / Wayland host | Electron |
 
@@ -98,18 +98,51 @@ Everything else is in the collapsed **Advanced** section.
 | --- | --- | --- | --- |
 | Scalpel display mode | `x11`, `wayland` | saved value, default `x11` | restart (Ozone) |
 | PoE display mode | `auto`, `detect`, `x11`, `wayland` | `auto` mirrors Scalpel's mode; `detect` uses the live PoE mode | live |
-| Desktop environment | `auto`, `kde-plasma`, `hyprland`, `niri`, `sway`, `umbriel` | detected desktop | live |
-| Windowing mode | `auto`, `x11`, `window`, `layer-shell` | adapter default (`layer-shell` for the selectable desktops) | restart |
+| Desktop environment | `auto` (detected) | detected desktop | live |
+| Windowing mode | `auto`, `x11`, `window`, `layer-shell` | adapter default (`layer-shell` where the desktop provides it) | restart |
 | Input backend | `auto`, `uiohook`, `ydotool`, `wtype`, `compositor` | X11 → uiohook; native Wayland → ydotool/wtype | live |
 | Clipboard backend | `auto`, `wl-clipboard`, `compositor`, `native` | data-control → wl-clipboard → Electron | live |
 | Shortcut backend | `auto`, `evdev`, `portal`, `electron` | X11 → Electron; native Wayland → desktop default, else evdev/portal | restart |
 
-A selectable desktop's defaults come from its adapter; a selected desktop always
-wins over the detected one, and a resolved value never overrides an explicit
-choice. On native Wayland, `auto` windowing falls back to a regular window when
-layer-shell is unavailable; on X11 it stays X11. Input `compositor` uses the
-Wayland host's virtual keyboard and does not silently fall back to uIOhook.
-Clipboard `native` is the explicit Electron opt-out.
+The desktop selector is read-only: a manual profile is only offered once its
+geometry and overlay paths are verified, so detection drives the adapter and its
+Auto defaults. On native Wayland, `auto` windowing falls back to a regular
+window when layer-shell is unavailable; on X11 it stays X11. Input `compositor`
+uses the overlay host's keyboard (virtual keyboard or uinput) and does not
+silently fall back to uIOhook. Clipboard `native` is the explicit Electron
+opt-out.
+
+The compatibility matrix in `settings-rules-map.ts` warns when a selection
+cannot work on the running session:
+
+| Selection | Requires |
+| --- | --- |
+| Windowing `layer-shell` | native Wayland and a probed layer-shell host |
+| Windowing `x11` | an X server (XWayland on Wayland) |
+| Input `uiohook` | X11/XWayland |
+| Input `ydotool` | native Wayland and a reachable `ydotoold` |
+| Input `wtype` | native Wayland and a working `wtype` |
+| Input `compositor` | native Wayland and an overlay host with virtual keyboard or uinput |
+| Input `auto` with no tool | nothing available; the selector shows `unavailable` |
+| Clipboard `wl-clipboard` | native Wayland and installed `wl-copy`/`wl-paste` |
+| Clipboard `compositor` | native Wayland and a data-control/overlay clipboard |
+| Shortcuts `portal` | native Wayland and a portal that can bind |
+| Shortcuts `evdev` | readable `/dev/input`; on Wayland also a native overlay |
+| Shortcuts `electron` | X11/XWayland |
+
+The matrix also decides the X11 nudge: only profiles whose Auto default is
+`layer-shell` advertise the native overlay, so GNOME, XFCE and generic X11 do
+not.
+
+`exactGeometry` is a desktop-adapter trait. KWin gets bounds from its script and
+the tiling adapters contribute geometry providers; every other profile keeps the
+compositor-agnostic fallback. The X11 hook supplies exact bounds for XWayland
+games, and `zwlr-foreign-toplevel`'s `outputs` list names the game's monitor, so
+a layer surface can attach to that output's bounds. A native-Wayland game on a
+desktop without `exactGeometry` therefore aligns by monitor, not by window: the
+desktop selector shows an info notice and a windowed game may be misaligned.
+Monitor discovery uses `wl_output` through the overlay host, not compositor IPC;
+no `hyprctl`/`swaymsg` equivalent is needed for the fallback.
 
 `PoE display mode` is a warning aid, not a runtime switch: `auto` follows
 Scalpel's display mode, while `detect` uses identity-checked live detection
@@ -218,8 +251,11 @@ external dependency.
   properties to Scalpel's transparent overlay automatically, so no local
   Hyprland window rules are required. The previous backend remains archived
   under `linux/desktops/hyprland/.inactive-old/` for reference.
-- GNOME, COSMIC, XFCE and other non-layer-shell desktops use X11/XWayland or
-  regular-window mode; they do not get the native overlay.
+- GNOME, XFCE and other non-layer-shell desktops use X11/XWayland or
+  regular-window mode; they do not get the native overlay. COSMIC does expose
+  layer-shell and foreign-toplevel, so it uses the generic layer-shell path, but
+  it has no geometry IPC yet: XWayland games use the X11 hook and native-Wayland
+  games align to the monitor.
 - Native layer-shell overlays do not support interactive child popups (native
   `<select>` menus, tooltips).
 - KWin has no screencopy capture and no pointer warp, and requires a reachable
