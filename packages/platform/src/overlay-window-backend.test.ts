@@ -8,12 +8,21 @@ const mock = vi.hoisted(() => ({
   link: vi.fn(),
   capture: vi.fn(),
   on: vi.fn(),
+  toOverlay: vi.fn(),
+  toGame: vi.fn(),
+  activateOverlay: vi.fn(),
+  focusTarget: vi.fn(),
+  setTargetTitles: vi.fn(),
 }))
 vi.mock('electron-overlay-window', () => ({
   OVERLAY_WINDOW_OPTS: { transparent: true },
   OverlayController: {
     targetBounds: { x: 3840, y: 0, width: 3840, height: 2160 },
     events: { on: mock.on },
+    attachByTitles: vi.fn(),
+    setTargetTitles: mock.setTargetTitles,
+    activateOverlay: mock.activateOverlay,
+    focusTarget: mock.focusTarget,
   },
 }))
 // X11 computes DIP from the display scale factor; Windows uses Electron's API.
@@ -21,6 +30,9 @@ vi.mock('electron', () => ({
   screen: { getDisplayNearestPoint: mock.display, screenToDipRect: mock.rect },
 }))
 vi.mock('./linux/common/x11-xwayland/transient', () => ({ linkX11Transient: mock.link }))
+vi.mock('./linux/common/x11-xwayland/active-window', () => ({
+  activeWindowHandoff: () => ({ toOverlay: mock.toOverlay, toGame: mock.toGame }),
+}))
 vi.mock('./common/electron-capture', () => ({ captureElectronGame: mock.capture }))
 import { createOverlayWindowBackend } from './overlay-window-backend'
 
@@ -77,6 +89,45 @@ it('keeps the overlay usable when native binding fails', () => {
     throw new Error('libxcb unavailable')
   })
   expect(() => createOverlayWindowBackend('x11').windowTracker.beforeOverlayShow(win, 'Path of Exile 2')).not.toThrow()
+})
+
+it('hands the X11 active window to the attached overlay and back', () => {
+  const { windowTracker } = createOverlayWindowBackend('x11')
+  windowTracker.attach(win, ['Path of Exile'])
+  windowTracker.activateOverlay()
+  expect(mock.activateOverlay).toHaveBeenCalled()
+  expect(mock.toOverlay).toHaveBeenCalledWith(1, ['Path of Exile'])
+  windowTracker.focusTarget()
+  expect(mock.focusTarget).toHaveBeenCalled()
+  expect(mock.toGame).toHaveBeenCalled()
+})
+
+it('hands off from the game the tracker was retargeted to', () => {
+  const { windowTracker } = createOverlayWindowBackend('x11')
+  windowTracker.attach(win, ['Path of Exile'])
+  windowTracker.setTargetTitles(['Path of Exile 2'])
+  windowTracker.activateOverlay()
+  expect(mock.setTargetTitles).toHaveBeenCalledWith(['Path of Exile 2'])
+  expect(mock.toOverlay).toHaveBeenCalledWith(1, ['Path of Exile 2'])
+})
+
+it('keeps native focus requests when the X11 binding fails', () => {
+  mock.toOverlay.mockImplementationOnce(() => {
+    throw new Error('libxcb unavailable')
+  })
+  const { windowTracker } = createOverlayWindowBackend('x11')
+  windowTracker.attach(win, ['Path of Exile'])
+  expect(() => windowTracker.activateOverlay()).not.toThrow()
+  expect(mock.activateOverlay).toHaveBeenCalled()
+})
+
+it('leaves the Windows overlay focus to the native tracker', () => {
+  const { windowTracker } = createOverlayWindowBackend('windows')
+  windowTracker.attach(win, ['Path of Exile'])
+  windowTracker.activateOverlay()
+  windowTracker.focusTarget()
+  expect(mock.toOverlay).not.toHaveBeenCalled()
+  expect(mock.toGame).not.toHaveBeenCalled()
 })
 
 it('leaves overlay window options to the native tracker', () => {

@@ -3,7 +3,13 @@ const mock = vi.hoisted(() => ({
   version: vi.fn(() => '{"tag":"v0.56.0"}'),
   elevation: vi.fn(),
   hyprland: { warpTo: vi.fn(), capture: vi.fn(), compositorFocus: true },
-  overlayWindow: { warpTo: vi.fn(), capture: vi.fn(), compositorFocus: false },
+  overlayWindow: {
+    warpTo: vi.fn(),
+    capture: vi.fn(),
+    compositorFocus: false,
+    activateOverlay: vi.fn(),
+    focusTarget: vi.fn(),
+  },
   controller: { events: { on: vi.fn() }, targetHasFocus: true },
 }))
 vi.mock('node:child_process', () => ({ execFile: vi.fn(), execFileSync: mock.version, execSync: mock.elevation }))
@@ -20,6 +26,7 @@ vi.mock('./overlay-window-backend', () => ({
     traits: { compositorFocus: mock.overlayWindow.compositorFocus },
     cursor: { warpTo: mock.overlayWindow.warpTo },
     capture: { captureGame: mock.overlayWindow.capture },
+    windowTracker: { activateOverlay: mock.overlayWindow.activateOverlay, focusTarget: mock.overlayWindow.focusTarget },
   }),
 }))
 
@@ -93,4 +100,13 @@ it('routes elevation to the Windows implementation only on Windows', async () =>
   const { platform } = await import('./platform')
   expect(platform().isElevated()).toBe(true)
   expect(mock.elevation).toHaveBeenCalledWith('net session', { stdio: 'ignore' })
+})
+
+it('routes focus handoffs through the selected backend', async () => {
+  vi.stubEnv('HYPRLAND_INSTANCE_SIGNATURE', '')
+  const { platform } = await import('./platform')
+  platform().windowTracker.activateOverlay()
+  platform().windowTracker.focusTarget()
+  expect(mock.overlayWindow.activateOverlay).toHaveBeenCalledOnce()
+  expect(mock.overlayWindow.focusTarget).toHaveBeenCalledOnce()
 })

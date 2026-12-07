@@ -1,11 +1,12 @@
 import { type BrowserWindow, screen } from 'electron'
 import { OVERLAY_WINDOW_OPTS, OverlayController } from 'electron-overlay-window'
 import { reportLinuxGameDisplayMode } from './linux/common/game-display-mode'
+import { activeWindowHandoff } from './linux/common/x11-xwayland/active-window'
 import { x11ScreenDip } from './linux/common/x11-xwayland/dip'
 import { linkX11Transient } from './linux/common/x11-xwayland/transient'
 import { windowsScreenDip } from './ms-windows/dip'
 import { warpWindowsCursorTo } from './ms-windows/cursor'
-import type { Backend } from './types'
+import type { Backend, WindowTracker } from './types'
 import { controllerTracker } from './common/controller'
 import { captureElectronGame } from './common/electron-capture'
 import { electronGameWindowSource } from './common/electron-window-source'
@@ -13,6 +14,41 @@ import { identityScreenDip, type ScreenDip } from './common/screen-dip'
 
 /** Electron-capture overlay backends: the native tracker with per-OS DIP/cursor. */
 export type OverlayWindowBackendId = 'windows' | 'macos' | 'x11'
+
+/** Native X11 focus requests followed by the `_NET_ACTIVE_WINDOW` handoff that
+ *  lets the overlay take clicks from a fullscreen Wine game. */
+function x11FocusHandoff(): Pick<WindowTracker, 'attach' | 'setTargetTitles' | 'activateOverlay' | 'focusTarget'> {
+  const handoff = activeWindowHandoff()
+  let overlay = 0
+  let gameTitles: string[] = []
+  return {
+    attach: (win, titles) => {
+      overlay = win.getNativeWindowHandle().readUInt32LE(0)
+      gameTitles = titles
+      OverlayController.attachByTitles(win, titles)
+    },
+    setTargetTitles: (titles) => {
+      gameTitles = titles
+      OverlayController.setTargetTitles(titles)
+    },
+    activateOverlay: () => {
+      OverlayController.activateOverlay()
+      try {
+        if (overlay) handoff.toOverlay(overlay, gameTitles)
+      } catch {
+        // Keep the native focus request if the X11 binding is unavailable.
+      }
+    },
+    focusTarget: () => {
+      OverlayController.focusTarget()
+      try {
+        handoff.toGame()
+      } catch {
+        // Keep the native focus request if the X11 binding is unavailable.
+      }
+    },
+  }
+}
 
 /** electron-overlay-window's native tracker with Electron capture. OS-only
  *  details are supplied by the per-OS modules so this shared backend has no
@@ -39,6 +75,7 @@ export function createOverlayWindowBackend(id: OverlayWindowBackendId): Backend 
         // Keep the overlay usable if the native X11 backend is unavailable.
       }
     },
+    ...(id === 'x11' ? x11FocusHandoff() : {}),
   })
 
   if (id === 'x11') {
