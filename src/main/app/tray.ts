@@ -9,13 +9,16 @@ import { getGameSwitchCoordinator } from '../experimental'
 import { createAndOpenBugReport, recordMainDiagnostic } from '../diagnostics'
 
 function resolveAppIconPath(iconExt: 'icon.ico' | 'icon.png'): string | null {
-  const candidates = app.isPackaged
-    ? [join(process.resourcesPath, iconExt)]
-    : [
-        join(app.getAppPath(), 'resources', iconExt),
-        join(process.cwd(), 'resources', iconExt),
-        join(__dirname, '../../resources', iconExt),
-      ]
+  // Do not branch on app.isPackaged: wrappers can misreport it (the Nix
+  // Electron wrapper's real binary is named .electron-wrapped, which makes
+  // Electron think it is packaged). Try the packaged location and the dev
+  // locations in order; whichever exists is the right icon.
+  const candidates = [
+    join(process.resourcesPath, iconExt),
+    join(app.getAppPath(), 'resources', iconExt),
+    join(process.cwd(), 'resources', iconExt),
+    join(__dirname, '../../resources', iconExt),
+  ]
 
   return candidates.find((candidate) => existsSync(candidate)) ?? null
 }
