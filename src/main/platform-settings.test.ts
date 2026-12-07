@@ -1,16 +1,20 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PLATFORM_SETTING_KEYS, isPlatformSettingKey, readPlatformSettingsView } from './platform-settings'
 
 const detect = vi.fn((_titles?: readonly string[]): 'wayland' | 'x11' | null => null)
 const makeView = vi.fn((_input: unknown = {}) => ({ available: true, sections: [] }))
+let liveGameMode: 'wayland' | 'x11' | null = null
 
 vi.mock('@scalpel/platform', async () => ({
   PLATFORM_SETTING_IDS: (await import('@scalpel/platform/settings')).PLATFORM_SETTING_IDS,
   currentEnv: () => ({ platform: 'linux', env: {}, argv: ['scalpel'] }),
   detectPlatformGameMode: (titles: readonly string[]) => detect(titles),
   getAllGameTitles: () => ['Path of Exile', 'Path of Exile 2'],
+  getLinuxGameDisplayModeStatus: () => ({ detected: liveGameMode }),
   platformSettingsView: (input: unknown) => makeView(input),
 }))
+
+vi.mock('./diagnostics', () => ({ recordMainBreadcrumb: vi.fn() }))
 
 const store = {
   get: (key: string) =>
@@ -24,6 +28,29 @@ const store = {
 } as never
 
 describe('platform settings host adapter', () => {
+  afterEach(() => {
+    liveGameMode = null
+    vi.useRealTimers()
+  })
+
+  it('reuses the tracked game mode and caches the fallback probe', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(0)
+    liveGameMode = 'x11'
+    readPlatformSettingsView(store)
+    expect(detect).not.toHaveBeenCalled()
+
+    liveGameMode = null
+    detect.mockClear().mockReturnValue('wayland')
+    readPlatformSettingsView(store)
+    readPlatformSettingsView(store)
+    expect(detect).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(2_001)
+    readPlatformSettingsView(store)
+    expect(detect).toHaveBeenCalledTimes(2)
+  })
+
   it('reserves every platform store key for the validated write path', () => {
     for (const key of Object.values(PLATFORM_SETTING_KEYS)) expect(isPlatformSettingKey(key)).toBe(true)
     expect(isPlatformSettingKey('openSide')).toBe(false)

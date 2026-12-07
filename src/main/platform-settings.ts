@@ -8,10 +8,34 @@ import {
   currentEnv,
   detectPlatformGameMode,
   getAllGameTitles,
+  getLinuxGameDisplayModeStatus,
   platformSettingsView,
 } from '@scalpel/platform'
+import { recordMainBreadcrumb } from './diagnostics'
 
 type SettingsReader = Pick<Store<AppSettings>, 'get'>
+
+/** The Hyprland probe runs `hyprctl` synchronously, so the settings refresh
+ *  (1s while the tab is open, 5s for banners) must not trigger it every time.
+ *  The native tracker pushes a live answer; fall back to a short cache only
+ *  before the game attaches. */
+const GAME_MODE_PROBE_TTL_MS = 2_000
+let gameModeProbe: { at: number; value: 'x11' | 'wayland' | null } | null = null
+
+function detectedGameMode(): 'x11' | 'wayland' | null {
+  const live = getLinuxGameDisplayModeStatus().detected
+  if (live) return live
+
+  const now = Date.now()
+  if (gameModeProbe && now - gameModeProbe.at < GAME_MODE_PROBE_TTL_MS) return gameModeProbe.value
+
+  const value = detectPlatformGameMode(getAllGameTitles())
+  if (gameModeProbe?.value !== value) {
+    recordMainBreadcrumb(`platform game mode probe=${value ?? 'unknown'}`, 'debug')
+  }
+  gameModeProbe = { at: now, value }
+  return value
+}
 
 /** The only host-specific part: opaque descriptor ids mapped to neutral store keys. */
 export const PLATFORM_SETTING_KEYS = {
@@ -56,6 +80,6 @@ export function readPlatformSettingsView(store: SettingsReader): PlatformSetting
     inputBackend: store.get('platformInputBackend'),
     clipboardBackend: store.get('platformClipboardBackend'),
     shortcutBackend: store.get('platformShortcutBackend'),
-    detectedGameMode: detectPlatformGameMode(getAllGameTitles()),
+    detectedGameMode: detectedGameMode(),
   })
 }
