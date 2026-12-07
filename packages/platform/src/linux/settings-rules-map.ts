@@ -106,6 +106,15 @@ const STATE_RULES: readonly LinuxSettingsNoticeRule[] = [
     },
   },
   {
+    id: 'game-mode-detection-live-only',
+    when: { gameModeDetectionLiveOnly: [true], gameDisplayMode: ['detect'] },
+    settingId: 'gameDisplayMode',
+    notice: {
+      messageKey: 'settings_linux_game_mode_live_detection',
+      tone: 'info',
+    },
+  },
+  {
     id: 'game-mode-detection-unavailable',
     when: { gameModeDetectionAvailable: [false], waylandSessionAvailable: [true] },
     settingId: 'gameDisplayMode',

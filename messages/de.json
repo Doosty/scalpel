@@ -57,6 +57,8 @@
   "settings_linux_game_mode_wayland_hint": "Behandelt PoE als natives Wayland-Spiel.",
   "settings_linux_game_mode_mismatch": "Scalpel läuft unter X11, PoE nutzt jedoch natives Wayland. Wechsle zu Wayland, damit das Overlay das Spiel verfolgen kann.",
   "settings_linux_game_mode_detection_unavailable": "Die automatische Erkennung des Spielmodus ist auf diesem Desktop nicht verfügbar. Wähle den X11- oder Wayland-Modus des Spiels manuell.",
+  "settings_linux_game_mode_live_detection": "Die Live-Erkennung des Spielmodus beginnt, sobald das Spielfenster angehängt ist.",
+  "settings_linux_game_mode_live_hint": "Die Erkennung beginnt, sobald das Spielfenster angehängt ist.",
   "settings_linux_game_mode_switch_wayland": "Scalpel auf Wayland umstellen",
   "settings_linux_game_mode_error": "PoE-Anzeigemodus konnte nicht gespeichert werden.",
   "settings_linux_mode_error": "Anzeigemodus konnte nicht gespeichert werden.",

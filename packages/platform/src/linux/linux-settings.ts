@@ -41,7 +41,7 @@ import {
 } from './common/global-shortcuts'
 import { nativeOverlayActive, nativeOverlayServices } from './common/native-overlay'
 import { cachedWaylandClipboardTools } from './common/wayland/clipboard'
-import { linuxDesktopCanDetectGameMode, linuxDesktopHasExactGeometry } from './desktops'
+import { linuxDesktopGameModeDetection, linuxDesktopHasExactGeometry } from './desktops'
 import {
   evaluateLinuxSettingsRules,
   linuxDesktopDefaults,
@@ -325,6 +325,7 @@ function gameModeSetting(
   game: GameModeResolution,
   rules: LinuxSettingsRulesResult,
   detectionAvailable: boolean,
+  liveOnly: boolean,
 ): PlatformSettingDescriptor {
   return {
     id: LINUX_SETTING_IDS.gameDisplayMode,
@@ -344,7 +345,7 @@ function gameModeSetting(
             {
               id: 'detect',
               labelKey: 'settings_linux_game_mode_detect',
-              hintKey: 'settings_linux_game_mode_detect_hint',
+              hintKey: liveOnly ? 'settings_linux_game_mode_live_hint' : 'settings_linux_game_mode_detect_hint',
               effectiveLabelKey: game.detected ? GAME_LABEL_KEYS[game.detected] : 'settings_linux_game_mode_waiting',
             },
           ]
@@ -570,10 +571,15 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
   // is actually running, not a saved-but-not-yet-applied display preference.
   const activeDisplayMode: LinuxDisplayMode = nativeWayland ? 'wayland' : 'x11'
   const desktop = desktopResolution(input, env)
-  const gameModeDetectionAvailable = linuxDesktopCanDetectGameMode(desktop.resolved)
+  const gameModeDetection = linuxDesktopGameModeDetection(desktop.resolved)
+  // A live detector only runs with the native-Wayland geometry tracker; with
+  // Scalpel on X11 there is no tracker to read the game from.
+  const gameModeDetectionLiveOnly = gameModeDetection === 'live' && nativeWayland
+  const gameModeDetectionAvailable = gameModeDetection === 'probe' || gameModeDetectionLiveOnly
   const game = gameModeResolution(input, env, nativeWayland, gameModeDetectionAvailable)
   const nativeOverlay = nativeOverlayActive()
   const compositorClipboardAvailable = nativeWayland && linuxCompositorClipboardAvailable()
+  const compositorKeyboardAvailable = nativeWayland && nativeOverlayServices()?.features.nativeKeys === true
   const capability = input.layerShellCapability ?? defaultLinuxLayerShellCapability()
   const detectedEnvironment = input.detectedDesktop ?? detectDesktopEnvironment(env)
   const wayland = activeDisplayMode === 'wayland'
@@ -587,7 +593,11 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
     !displayChangePending || (displayModeSelected === 'wayland' ? waylandSessionAvailable : xwaylandAvailable)
   const backendControlsLocked = displayChangePending && displayChangeAchievable
 
-  const inputOptions = wayland ? WAYLAND_INPUT_BACKENDS : X11_INPUT_BACKENDS
+  // The compositor keyboard is only meaningful when the overlay host can type;
+  // KWin, for example, types through ydotoold and never has one.
+  const inputOptions = wayland
+    ? WAYLAND_INPUT_BACKENDS.filter((id) => id !== 'compositor' || compositorKeyboardAvailable)
+    : X11_INPUT_BACKENDS
   const clipboardOptions = wayland ? WAYLAND_CLIPBOARD_BACKENDS : X11_CLIPBOARD_BACKENDS
   const shortcutOptions = wayland ? WAYLAND_SHORTCUT_BACKENDS : X11_SHORTCUT_BACKENDS
   const inputPreference = normalizePreference(toLinuxInputBackend(input.inputBackend), inputOptions, 'auto')
@@ -653,7 +663,6 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
 
   // Availability facts: the view warns about the selected backend, so it must
   // know what the runtime would actually be able to use on this host.
-  const compositorKeyboardAvailable = nativeWayland && nativeOverlayServices()?.features.nativeKeys === true
   // Cache-only: undefined until the async boot probe finishes.
   const ydotoolAvailable =
     nativeWayland && (inputPreference === 'auto' || inputPreference === 'ydotool')
@@ -698,6 +707,7 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
     displayLocked: game.displayLocked,
     gameModeMismatch: game.mismatch,
     gameModeDetectionAvailable,
+    gameModeDetectionLiveOnly,
   }
   const rules = evaluateLinuxSettingsRules(facts)
 
@@ -705,7 +715,7 @@ export function linuxSettingsView(input: LinuxSettingsInput = {}): PlatformSetti
     id: 'display',
     settings: [
       displaySetting(input, env, rules, activeDisplayMode),
-      gameModeSetting(game, rules, gameModeDetectionAvailable),
+      gameModeSetting(game, rules, gameModeDetectionAvailable, gameModeDetectionLiveOnly),
     ],
   }
 

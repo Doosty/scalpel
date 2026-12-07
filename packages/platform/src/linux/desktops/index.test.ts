@@ -6,7 +6,7 @@ vi.mock('electron-overlay-window', () => ({
 }))
 
 import type { PlatformEnv } from '@platform/types'
-import { linuxDesktopAdapter, linuxDesktopAdapterForSession } from './index'
+import { linuxDesktopAdapter, linuxDesktopAdapterForSession, linuxDesktopGameModeDetection } from './index'
 
 const env = (vars: Record<string, string> = {}): PlatformEnv => ({
   platform: 'linux',
@@ -22,6 +22,14 @@ describe('linux desktop adapter registry', () => {
     const adapter = linuxDesktopAdapter('kde-plasma')
     expect(adapter.desktop).toBe('kde-plasma')
     expect(adapter.layerShell?.backendId).toBe('kwin-layer-shell')
+  })
+
+  it('distinguishes pre-attach and live game-mode detection', () => {
+    expect(linuxDesktopGameModeDetection('hyprland')).toBe('probe')
+    expect(linuxDesktopGameModeDetection('sway')).toBe('live')
+    expect(linuxDesktopGameModeDetection('umbriel')).toBe('live')
+    expect(linuxDesktopGameModeDetection('niri')).toBeUndefined()
+    expect(linuxDesktopGameModeDetection('kde-plasma')).toBeUndefined()
   })
 
   it('contributes compositor geometry for tiling desktops', () => {

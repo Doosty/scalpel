@@ -63,13 +63,14 @@ const DESKTOP_ADAPTERS: Record<ConcreteLinuxDesktopPreference, LinuxDesktopAdapt
   'kde-plasma': kwinDesktopAdapter,
   hyprland: tilerAdapter('hyprland', {
     detectGameMode: detectHyprlandGameMode,
+    gameModeDetection: 'probe',
     x11Overlay: hyprlandX11Overlay,
   }),
   niri: tilerAdapter('niri', {
     defaults: { windowingMode: 'layer-shell', shortcutBackend: 'evdev' },
   }),
-  sway: tilerAdapter('sway'),
-  umbriel: tilerAdapter('umbriel'),
+  sway: tilerAdapter('sway', { gameModeDetection: 'live' }),
+  umbriel: tilerAdapter('umbriel', { gameModeDetection: 'live' }),
 }
 
 /** Adapter for a resolved desktop profile. Never returns null: an unknown or
@@ -91,11 +92,11 @@ export function linuxDesktopHasExactGeometry(desktop?: ConcreteLinuxDesktopPrefe
   return linuxDesktopAdapter(desktop).exactGeometry === true
 }
 
-/** True when the profile has a pre-attach game-mode probe. Geometry providers
- *  that only reveal the mode after the game attaches are not counted: the
- *  Detect option is for the window before attach. */
-export function linuxDesktopCanDetectGameMode(desktop?: ConcreteLinuxDesktopPreference): boolean {
-  return typeof linuxDesktopAdapter(desktop).detectGameMode === 'function'
+/** How this profile can answer the game's display mode. A probe works before
+ *  attach; live detection only starts once the geometry tracker sees the game. */
+export function linuxDesktopGameModeDetection(desktop?: ConcreteLinuxDesktopPreference): 'probe' | 'live' | undefined {
+  const adapter = linuxDesktopAdapter(desktop)
+  return adapter.gameModeDetection ?? (adapter.detectGameMode ? 'probe' : undefined)
 }
 
 /** Detected-only keys intentionally absent here have no compositor probe. */

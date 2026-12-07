@@ -85,6 +85,9 @@ export interface LinuxDesktopAdapter {
     env: PlatformEnv,
     windows?: () => readonly CompositorWindowInfo[],
   ): 'x11' | 'wayland' | null
+  /** How the game's display mode becomes known. `probe` works before the game
+   *  attaches; `live` only after the geometry tracker reads the window. */
+  readonly gameModeDetection?: 'probe' | 'live'
   /** Layer-shell hooks, when this desktop can host the native overlay. */
   readonly layerShell?: LayerShellIntegration
   /** Decorations after a shared X11/XWayland overlay window maps. */

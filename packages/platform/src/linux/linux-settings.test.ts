@@ -14,6 +14,11 @@ import { MANAGED_OZONE_ENV } from './common/display'
 import { __resetLinuxGameDisplayModeForTests, reportLinuxGameDisplayMode } from './common/game-display-mode'
 import { __resetLinuxLayerShellCapabilityForTests, setLinuxLayerShellCapability } from './common/layer-shell/windowing'
 import {
+  registerNativeOverlayBackend,
+  unregisterNativeOverlayBackend,
+  type NativeOverlayServices,
+} from './common/native-overlay'
+import {
   linuxSettingsView,
   LINUX_SETTING_IDS,
   resolveLinuxClipboardBackend,
@@ -111,7 +116,9 @@ describe('linuxSettingsView', () => {
     }).sections[1].settings
 
     expect(wayland[1].options.map((option) => option.id)).toEqual(['auto', 'x11', 'window', 'layer-shell'])
-    expect(wayland[2].options.map((option) => option.id)).toEqual(['auto', 'ydotool', 'wtype', 'compositor'])
+    // KWin types through ydotoold and has no virtual keyboard, so Compositor
+    // keyboard is not offered here.
+    expect(wayland[2].options.map((option) => option.id)).toEqual(['auto', 'ydotool', 'wtype'])
     expect(wayland[3].options.map((option) => option.id)).toEqual(['auto', 'wl-clipboard', 'compositor', 'native'])
     expect(wayland[4].options.map((option) => option.id)).toEqual(['auto', 'evdev', 'portal'])
 
@@ -122,6 +129,27 @@ describe('linuxSettingsView', () => {
       layerShellCapability: { available: true },
     }).sections[1].settings[1]
     expect(noXwayland.options.map((option) => option.id)).toEqual(['auto', 'window', 'layer-shell'])
+  })
+
+  it('offers the compositor keyboard only when the overlay host can type', () => {
+    const view = () =>
+      linuxSettingsView({
+        env: env({ XDG_CURRENT_DESKTOP: 'KDE', WAYLAND_DISPLAY: 'wayland-1' }, ['scalpel', '--ozone-platform=wayland']),
+        displayMode: 'wayland',
+        layerShellCapability: { available: true },
+      }).sections[1].settings[2]
+
+    registerNativeOverlayBackend({
+      id: 'layer-shell',
+      features: { nativeKeys: true },
+    } as unknown as NativeOverlayServices)
+    try {
+      expect(view().options.map((option) => option.id)).toContain('compositor')
+    } finally {
+      unregisterNativeOverlayBackend()
+    }
+
+    expect(view().options.map((option) => option.id)).not.toContain('compositor')
   })
 
   it('banners a pending display-mode change even though the running mode is unchanged', () => {
@@ -284,6 +312,27 @@ describe('linuxSettingsView', () => {
     }).sections[0].settings[1]
     expect(x11Only.options.map((option) => option.id)).toEqual(['auto', 'x11', 'wayland'])
     expect(noticeKeys(x11Only)).toEqual([])
+  })
+
+  it('offers live-only game detection on Sway and Umbriel while running Wayland', () => {
+    const sway = linuxSettingsView({
+      env: env({ SWAYSOCK: '/run/sway.sock', WAYLAND_DISPLAY: 'wayland-1' }, ['scalpel', '--ozone-platform=wayland']),
+      displayMode: 'wayland',
+      gameDisplayMode: 'detect',
+    }).sections[0].settings[1]
+    expect(sway.options.map((option) => option.id)).toEqual(['auto', 'detect', 'x11', 'wayland'])
+    expect(noticeKeys(sway)).toEqual(['settings_linux_game_mode_live_detection'])
+
+    // With Scalpel on X11 the layer-shell tracker is not running, so there is
+    // nothing live to read.
+    const swayOnX11 = linuxSettingsView({
+      env: env({ SWAYSOCK: '/run/sway.sock', WAYLAND_DISPLAY: 'wayland-1', DISPLAY: ':0' }),
+      displayMode: 'x11',
+      gameDisplayMode: 'detect',
+    }).sections[0].settings[1]
+    expect(swayOnX11.value).toBe('auto')
+    expect(swayOnX11.options.map((option) => option.id)).toEqual(['auto', 'x11', 'wayland'])
+    expect(noticeKeys(swayOnX11)).toEqual(['settings_linux_game_mode_detection_unavailable'])
   })
 
   it('uses a managed Ozone flag without locking the selector', () => {

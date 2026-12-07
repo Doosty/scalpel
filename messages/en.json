@@ -57,6 +57,8 @@
   "settings_linux_game_mode_wayland_hint": "Treats PoE as a native Wayland game.",
   "settings_linux_game_mode_mismatch": "Scalpel is running on X11, but PoE is using native Wayland. Switch to Wayland for the overlay to track the game.",
   "settings_linux_game_mode_detection_unavailable": "Automatic game-mode detection is not available on this desktop. Choose the game's X11 or Wayland mode manually.",
+  "settings_linux_game_mode_live_detection": "Live game-mode detection starts once the game window attaches.",
+  "settings_linux_game_mode_live_hint": "Detection starts once the game window attaches.",
   "settings_linux_game_mode_switch_wayland": "Switch Scalpel to Wayland",
   "settings_linux_game_mode_error": "Could not save the PoE display mode.",
   "settings_linux_mode_error": "Could not save the display mode.",

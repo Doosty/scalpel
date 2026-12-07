@@ -44,6 +44,7 @@ const facts = (overrides: Partial<LinuxSettingsFacts> = {}): LinuxSettingsFacts 
   displayLocked: false,
   gameModeMismatch: false,
   gameModeDetectionAvailable: true,
+  gameModeDetectionLiveOnly: false,
   ...overrides,
 })
 
@@ -242,6 +243,16 @@ describe('Linux settings rules', () => {
       facts({ gameModeDetectionAvailable: false, waylandSessionAvailable: false }),
     )
     expect(x11Only.noticesBySetting.gameDisplayMode).toBeUndefined()
+  })
+
+  it('explains live-only game detection once Detect is chosen', () => {
+    const detect = evaluateLinuxSettingsRules(facts({ gameModeDetectionLiveOnly: true, gameDisplayMode: 'detect' }))
+    expect(detect.noticesBySetting.gameDisplayMode?.map((notice) => notice.messageKey)).toEqual([
+      'settings_linux_game_mode_live_detection',
+    ])
+
+    const auto = evaluateLinuxSettingsRules(facts({ gameModeDetectionLiveOnly: true, gameDisplayMode: 'auto' }))
+    expect(auto.noticesBySetting.gameDisplayMode).toBeUndefined()
   })
 
   it('warns when Wayland is selected without a Wayland session', () => {
