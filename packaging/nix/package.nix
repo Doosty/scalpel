@@ -44,7 +44,7 @@ in
     inherit pname version;
     src = source;
 
-    npmDepsHash = "sha256-sMeCKABpRN4Y6e0qdwC5tYMonU8Q0eiEIOw4mrNgKAw=";
+    npmDepsHash = "sha256-A46VB2ou7gM6sGE+m9Vl4XdKXVYSArnr8Ia6OU/u54Q=";
     makeCacheWritable = true;
 
     nodejs = nodejs_22;
