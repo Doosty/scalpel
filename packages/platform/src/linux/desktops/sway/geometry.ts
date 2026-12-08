@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { reportBreadcrumb } from '@platform/common/diagnostics'
 import { matchGameWindow, type GameWindowMatch } from '@platform/common/game-window-identity'
-import { currentEnv } from '@platform/select'
+import { currentEnv } from '@platform/linux/select'
 import type { PlatformEnv } from '@platform/types'
 import type { LinuxGameDisplayMode } from '@platform/linux/common/game-display-mode'
 import type {

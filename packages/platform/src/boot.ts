@@ -1,10 +1,10 @@
 import type { PlatformSettingId } from './common/platform-settings'
 import type { PlatformPreferences } from './platform-impl'
-import { boot } from '#platform-impl'
-import { currentEnv } from './select'
+import { boot, currentEnv } from '#platform-impl'
 import type { PlatformEnv } from './types'
 
 export type { PlatformPreferences } from './platform-impl'
+export { currentEnv }
 
 /** The OS implementation owns the boot policy; these keep the host-facing
  *  signatures stable and default the environment. */

@@ -31,6 +31,12 @@ export function createPlatformImplementation(_env: PlatformEnv): PlatformImpleme
   throw new Error('platform implementation was not selected at build time')
 }
 
+/** Contract stub for `tsc`; the Linux implementation adds runtime compositor
+ *  detection to this env, other OSes return the neutral shape. */
+export function currentEnv(): PlatformEnv {
+  return { platform: process.platform, env: process.env, argv: process.argv }
+}
+
 /** Contract stub for `tsc`; concrete implementations provide the real view. */
 export function settingsView(_input: PlatformSettingsInput = {}): PlatformSettingsView {
   return { available: false, sections: [] }

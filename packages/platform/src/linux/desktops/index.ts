@@ -1,5 +1,5 @@
-import { currentEnv, detectDesktopEnvironment } from '@platform/select'
-import type { DesktopEnvironment } from '@platform/select'
+import { currentEnv, detectDesktopEnvironment } from '@platform/linux/select'
+import type { DesktopEnvironment } from '@platform/linux/select'
 import type { LinuxDesktopAdapter } from '@platform/linux/common/layer-shell/adapter'
 import type { WindowGeometryProvider } from '@platform/linux/common/wayland/geometry-provider'
 import type { ConcreteLinuxDesktopPreference } from '@platform/linux/linux-settings'

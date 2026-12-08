@@ -2,7 +2,8 @@ import { app } from 'electron'
 import { PLATFORM_SETTING_IDS, type PlatformSettingId } from '../common/platform-settings'
 import { reportBreadcrumb } from '../common/diagnostics'
 import type { PlatformBoot, PlatformPreferences } from '../platform-impl'
-import { detectDesktopEnvironment, detectOperatingSystem, relaunchArgs } from '../select'
+import { detectOperatingSystem } from '../select'
+import { detectDesktopEnvironment, relaunchArgs } from './select'
 import type { PlatformEnv } from '../types'
 import {
   MANAGED_OZONE_ENV,

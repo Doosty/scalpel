@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { matchGameWindow } from '@platform/common/game-window-identity'
-import { detectRuntimeDesktop } from '@platform/select'
+import { detectRuntimeDesktop } from '@platform/linux/select'
 import type { LinuxGameDisplayMode } from '@platform/linux/common/game-display-mode'
 import type { WindowGeometryProvider } from '@platform/linux/common/wayland/geometry-provider'
 import type { WindowBounds } from '@platform/linux/common/wayland/window-geometry'

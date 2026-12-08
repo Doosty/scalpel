@@ -1,6 +1,6 @@
 import { reportBreadcrumb } from '@platform/common/diagnostics'
 import type { X11OverlayIntegration } from '@platform/linux/common/layer-shell/adapter'
-import { currentEnv, detectDesktopEnvironment } from '@platform/select'
+import { currentEnv, detectDesktopEnvironment } from '@platform/linux/select'
 import type { PlatformEnv } from '@platform/types'
 import type { BrowserWindow } from 'electron'
 import { readHyprlandClientsAsync, runHyprctl } from './ipc'

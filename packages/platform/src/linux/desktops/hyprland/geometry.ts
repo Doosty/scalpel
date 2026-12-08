@@ -1,6 +1,6 @@
 import { reportBreadcrumb } from '@platform/common/diagnostics'
 import { matchGameWindow, type GameWindowMatch } from '@platform/common/game-window-identity'
-import { currentEnv, detectDesktopEnvironment } from '@platform/select'
+import { currentEnv, detectDesktopEnvironment } from '@platform/linux/select'
 import type { PlatformEnv } from '@platform/types'
 import type { LinuxGameDisplayMode } from '@platform/linux/common/game-display-mode'
 import type {

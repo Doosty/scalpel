@@ -11,14 +11,13 @@ import {
 } from './diagnostics'
 import { getPoeVersion } from './game-state'
 import { focusGameWindow, isTypingInOverlay, setOverlayVisibilityListener } from './overlay'
+import { Key, platform } from '@scalpel/platform'
 import {
-  Key,
   getLinuxGameDisplayModeStatus,
   isNativeWayland,
   isWaylandGameFocused,
-  platform,
   readWaylandGameFocus,
-} from '@scalpel/platform'
+} from '#main-platform'
 import { advancedCopyTracker } from './trade/advanced-copy'
 import { hideFocusedOrAnyVisibleSecondaryOverlay, isAnyScalpelBrowserWindowFocused } from './windowing'
 import {

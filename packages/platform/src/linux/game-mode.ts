@@ -1,4 +1,5 @@
-import { currentEnv, detectOperatingSystem } from '../select'
+import { detectOperatingSystem } from '../select'
+import { currentEnv } from './select'
 import type { CompositorWindowInfo, PlatformEnv } from '../types'
 import { detectLinuxGameMode } from './desktops'
 

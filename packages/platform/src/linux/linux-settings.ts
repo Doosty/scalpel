@@ -10,13 +10,8 @@ import type {
   PlatformSettingsView,
   PlatformWindowingMode,
 } from '../common/platform-settings'
-import {
-  currentEnv,
-  detectDesktopEnvironment,
-  detectOperatingSystem,
-  type DesktopEnvironment,
-  type OperatingSystem,
-} from '../select'
+import { detectOperatingSystem, type OperatingSystem } from '../select'
+import { currentEnv, detectDesktopEnvironment, type DesktopEnvironment } from './select'
 import type { PlatformEnv } from '../types'
 import { explicitLinuxDisplayMode, isNativeWayland, toLinuxDisplayMode, type LinuxDisplayMode } from './common/display'
 import { getLinuxGameDisplayModeStatus } from './common/game-display-mode'

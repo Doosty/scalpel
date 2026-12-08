@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
-import { currentEnv, detectDesktopEnvironment } from '@platform/select'
+import { currentEnv, detectDesktopEnvironment } from '@platform/linux/select'
 import type { PlatformEnv } from '@platform/types'
 
 /**

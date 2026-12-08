@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { currentEnv } from '@platform/select'
+import { currentEnv } from '@platform/linux/select'
 import type { PlatformEnv } from '@platform/types'
 import { matchGameWindow } from '@platform/common/game-window-identity'
 import type { LinuxGameDisplayMode } from '@platform/linux/common/game-display-mode'

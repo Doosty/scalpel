@@ -10,7 +10,9 @@
       "@renderer/*": ["src/renderer/src/*"],
       "@platform/*": ["packages/platform/src/*"],
       "@scalpel/platform/settings": ["packages/platform/src/common/platform-settings.ts"],
-      "#platform-impl": ["packages/platform/src/platform-impl.ts"]
+      "@scalpel/platform/linux": ["packages/platform/src/linux/index.ts"],
+      "#platform-impl": ["packages/platform/src/platform-impl.ts"],
+      "#main-platform": ["src/main/platform-runtime.ts"]
     },
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"],

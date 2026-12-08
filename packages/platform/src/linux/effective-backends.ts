@@ -6,7 +6,8 @@ import {
   type PlatformWindowingMode,
 } from '../common/platform-settings'
 import { reportBreadcrumb } from '../common/diagnostics'
-import { currentEnv, detectOperatingSystem, type DesktopEnvironment } from '../select'
+import { detectOperatingSystem } from '../select'
+import { currentEnv, type DesktopEnvironment } from './select'
 import type { PlatformEnv } from '../types'
 import { toLinuxClipboardBackend, type LinuxClipboardBackend } from './common/clipboard-backend'
 import { isNativeWayland, toLinuxDisplayMode } from './common/display'

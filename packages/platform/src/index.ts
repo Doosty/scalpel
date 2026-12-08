@@ -2,6 +2,7 @@ export { OVERLAY_WINDOW_OPTS } from 'electron-overlay-window'
 export {
   applyPlatformDefaults,
   applyPlatformPreference,
+  currentEnv,
   preparePlatformLaunch,
   restartPlatformArgs,
   startPlatform,
@@ -31,24 +32,8 @@ export {
   setGameTitleOverrides,
 } from './common/game-window-identity'
 export { Key } from './common/input'
-export { overlayBoundsAreLogical } from './linux/common/native-overlay'
-export {
-  isWaylandGameFocused,
-  onWaylandGameFocusChange,
-  readRecentWindowHints,
-  readWaylandGameFocus,
-} from './linux/common/wayland/focus'
-export { isNativeWayland } from './linux/common/display'
-export { detectPlatformGameMode } from './linux/game-mode'
-export {
-  getLinuxGameDisplayModeStatus,
-  onLinuxGameDisplayModeStatus,
-} from './linux/common/game-display-mode'
-export { onRecentWindowHintsChange } from './linux/common/wayland/focus-cache'
-export { getLinuxDesktop } from './linux/common/desktop'
 export { platform } from './platform'
 export { platformSettingsView } from './settings-view'
-export { currentEnv, relaunchArgs, selectBackend } from './select'
 export type {
   PlatformBanner,
   PlatformBannerAction,
@@ -96,4 +81,3 @@ export type {
   Traits,
   WindowTracker,
 } from './types'
-export { resolveLinuxEffectiveBackendsSnapshot } from './linux/effective-backends'

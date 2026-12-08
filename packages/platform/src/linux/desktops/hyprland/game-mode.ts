@@ -1,4 +1,4 @@
-import { detectDesktopEnvironment } from '@platform/select'
+import { detectDesktopEnvironment } from '@platform/linux/select'
 import type { PlatformEnv } from '@platform/types'
 import { readHyprlandClients } from './ipc'
 

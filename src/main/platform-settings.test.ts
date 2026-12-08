@@ -8,10 +8,13 @@ let liveGameMode: 'wayland' | 'x11' | null = null
 vi.mock('@scalpel/platform', async () => ({
   PLATFORM_SETTING_IDS: (await import('@scalpel/platform/settings')).PLATFORM_SETTING_IDS,
   currentEnv: () => ({ platform: 'linux', env: {}, argv: ['scalpel'] }),
-  detectPlatformGameMode: (titles: readonly string[]) => detect(titles),
   getAllGameTitles: () => ['Path of Exile', 'Path of Exile 2'],
-  getLinuxGameDisplayModeStatus: () => ({ detected: liveGameMode }),
   platformSettingsView: (input: unknown) => makeView(input),
+}))
+
+vi.mock('#main-platform', () => ({
+  detectPlatformGameMode: (titles: readonly string[]) => detect(titles),
+  getLinuxGameDisplayModeStatus: () => ({ detected: liveGameMode }),
 }))
 
 vi.mock('./diagnostics', () => ({ recordMainBreadcrumb: vi.fn() }))

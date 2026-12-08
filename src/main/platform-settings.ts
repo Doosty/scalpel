@@ -6,11 +6,10 @@ import {
   type PlatformPreferences,
   type PlatformSettingId,
   currentEnv,
-  detectPlatformGameMode,
   getAllGameTitles,
-  getLinuxGameDisplayModeStatus,
   platformSettingsView,
 } from '@scalpel/platform'
+import { detectPlatformGameMode, getLinuxGameDisplayModeStatus } from '#main-platform'
 import { recordMainBreadcrumb } from './diagnostics'
 
 type SettingsReader = Pick<Store<AppSettings>, 'get'>

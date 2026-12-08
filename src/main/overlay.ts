@@ -18,7 +18,8 @@ import { forwardLayerKeyboardFocus } from './overlay-keyboard-focus'
 import { getWhiteboardOverlay } from './whiteboard'
 import { POE_SIDEBAR_RATIO } from '@shared/poe-geometry'
 import { IPC_CHANNELS } from '@shared/contracts/ipc'
-import { getAllGameTitles, getGameTitlesForVariant, overlayBoundsAreLogical, platform } from '@scalpel/platform'
+import { getAllGameTitles, getGameTitlesForVariant, platform } from '@scalpel/platform'
+import { overlayBoundsAreLogical } from '#main-platform'
 
 const { cursor, input, traits, windowTracker } = platform()
 

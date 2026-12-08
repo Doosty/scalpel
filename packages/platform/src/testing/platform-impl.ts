@@ -4,6 +4,7 @@ import {
   createPlatformImplementation as createLinux,
   settingsView as linuxSettingsView,
 } from '../linux/impl'
+import { currentEnv as linuxCurrentEnv } from '../linux/select'
 import {
   boot as macosBoot,
   createPlatformImplementation as createMacos,
@@ -15,9 +16,15 @@ import {
   settingsView as windowsSettingsView,
 } from '../ms-windows/impl'
 import type { PlatformBoot, PlatformImplementation } from '../platform-impl'
-import { currentEnv } from '../select'
 import type { PlatformSettingsInput } from '../settings-view'
 import type { PlatformEnv } from '../types'
+
+/** Tests run on the host; Linux gets its compositor-aware env, others the
+ *  neutral shape. */
+export function currentEnv(): PlatformEnv {
+  if (process.platform === 'linux') return linuxCurrentEnv()
+  return { platform: process.platform, env: process.env, argv: process.argv }
+}
 
 function selectBoot(env: PlatformEnv): PlatformBoot {
   if (env.platform === 'win32') return windowsBoot

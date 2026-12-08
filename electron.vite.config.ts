@@ -7,6 +7,9 @@ import pkg from './package.json'
 const targetOs = process.env.SCALPEL_TARGET_OS ?? process.platform
 const platformImpl =
   targetOs === 'win32' ? 'ms-windows/impl' : targetOs === 'darwin' ? 'macos/impl' : 'linux/impl'
+// Host-side Linux observability (game mode, Wayland focus) has a neutral stub
+// everywhere else, so a non-Linux build never imports the Linux entrypoint.
+const hostPlatform = targetOs === 'linux' ? 'platform-runtime/linux' : 'platform-runtime'
 
 const resolveAlias = {
   '@shared': resolve(__dirname, 'src/shared'),
@@ -16,7 +19,9 @@ const resolveAlias = {
   // they import obvious. Public consumers still import @scalpel/platform.
   '@platform': resolve(__dirname, 'packages/platform/src'),
   '@scalpel/platform/settings': resolve(__dirname, 'packages/platform/src/common/platform-settings.ts'),
+  '@scalpel/platform/linux': resolve(__dirname, 'packages/platform/src/linux/index.ts'),
   '#platform-impl': resolve(__dirname, `packages/platform/src/${platformImpl}.ts`),
+  '#main-platform': resolve(__dirname, `src/main/${hostPlatform}.ts`),
 }
 
 export default defineConfig({

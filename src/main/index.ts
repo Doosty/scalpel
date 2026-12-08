@@ -39,10 +39,7 @@ import {
   applyPlatformDefaults,
   capturePlatformStartupValues,
   currentEnv,
-  getLinuxDesktop,
-  getLinuxGameDisplayModeStatus,
   platform,
-  resolveLinuxEffectiveBackendsSnapshot,
   setGameTitleOverrides,
   preparePlatformLaunch,
   startPlatform,
@@ -51,6 +48,7 @@ import {
   setBreadcrumbReporter,
   setDiagnosticReporter,
 } from '@scalpel/platform'
+import { getLinuxDesktop, getLinuxGameDisplayModeStatus, resolveLinuxEffectiveBackendsSnapshot } from '#main-platform'
 import {
   hideOverlay,
   showOverlay,

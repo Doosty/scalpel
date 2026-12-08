@@ -1,4 +1,4 @@
-import { onLinuxGameDisplayModeStatus, onRecentWindowHintsChange } from '@scalpel/platform'
+import { onLinuxGameDisplayModeStatus, onRecentWindowHintsChange } from '#main-platform'
 import { IPC_CHANNELS } from '@shared/contracts/ipc'
 import { broadcastToWindows } from './window-broadcast'
 

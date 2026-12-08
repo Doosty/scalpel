@@ -3,7 +3,8 @@ import { uiohookInput } from '../common/input'
 import type { PlatformSettingsView } from '../common/platform-settings'
 import { createOverlayWindowBackend } from '../overlay-window-backend'
 import type { PlatformImplementation } from '../platform-impl'
-import { currentEnv, detectOperatingSystem, selectBackend } from '../select'
+import { detectOperatingSystem, selectBackend } from '../select'
+import { currentEnv } from './select'
 import type { PlatformSettingsInput } from '../settings-view'
 import type { PlatformEnv } from '../types'
 import { createLinuxClipboard } from './common/clipboard'
@@ -20,6 +21,7 @@ import { linuxDesktopAdapter } from './desktops'
 import { linuxSettingsView } from './linux-settings'
 
 export { boot } from './boot'
+export { currentEnv }
 
 export function createPlatformImplementation(env: PlatformEnv): PlatformImplementation {
   const nativeWaylandClipboard =

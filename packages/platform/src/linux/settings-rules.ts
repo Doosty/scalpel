@@ -11,7 +11,7 @@ import type {
   PlatformShortcutBackend,
   PlatformWindowingMode,
 } from '../common/platform-settings'
-import type { DesktopEnvironment } from '../select'
+import type { DesktopEnvironment } from './select'
 import { LINUX_SETTINGS_RULES, linuxDesktopDefaults } from './settings-rules-map'
 
 export { linuxDesktopDefaults }

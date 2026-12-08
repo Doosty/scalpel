@@ -2,12 +2,8 @@ import { app, ipcMain } from 'electron'
 import type Store from 'electron-store'
 import type { AppSettings, GameVariant, RegexPreset } from '@shared/types'
 import { IPC_CHANNELS } from '@shared/contracts/ipc'
-import {
-  capturePlatformStartupValues,
-  findPlatformSetting,
-  platformBanners,
-  readRecentWindowHints,
-} from '@scalpel/platform'
+import { capturePlatformStartupValues, findPlatformSetting, platformBanners } from '@scalpel/platform'
+import { readRecentWindowHints } from '#main-platform'
 import { backfillPresetNames } from './regex-preset-names'
 import { broadcastToWindows } from '../window-broadcast'
 import { getColorFrequencies } from '../filter-state'

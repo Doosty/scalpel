@@ -9,7 +9,7 @@ const mock = vi.hoisted(() => ({
 }))
 
 vi.mock('./window-broadcast', () => ({ broadcastToWindows: mock.broadcastToWindows }))
-vi.mock('@scalpel/platform', () => ({
+vi.mock('#main-platform', () => ({
   onLinuxGameDisplayModeStatus: (listener: () => void) => {
     mock.gameMode = listener
     return mock.offGameMode

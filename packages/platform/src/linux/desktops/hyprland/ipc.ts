@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
-import { currentEnv } from '@platform/select'
+import { currentEnv } from '@platform/linux/select'
 import type { PlatformEnv } from '@platform/types'
 
 const execFileAsync = promisify(execFile)

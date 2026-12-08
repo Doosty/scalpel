@@ -6,12 +6,11 @@ import {
   __resetRuntimeDesktopCacheForTests,
   detectDesktopEnvironment,
   detectRuntimeDesktop,
-  detectOperatingSystem,
   probeRuntimeDesktop,
   relaunchArgs,
-  selectBackend,
   type RuntimeDesktopProbe,
-} from './select'
+} from './linux/select'
+import { detectOperatingSystem, selectBackend } from './select'
 import type { PlatformEnv } from './types'
 
 const env = (platform: NodeJS.Platform, vars: Record<string, string> = {}): PlatformEnv => ({
