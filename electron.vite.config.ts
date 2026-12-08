@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import pkg from './package.json'
 
+// CI sets SCALPEL_TARGET_OS so one build only pulls the target OS implementation.
+const targetOs = process.env.SCALPEL_TARGET_OS ?? process.platform
+const platformImpl =
+  targetOs === 'win32' ? 'ms-windows/impl' : targetOs === 'darwin' ? 'macos/impl' : 'linux/impl'
+
 const resolveAlias = {
   '@shared': resolve(__dirname, 'src/shared'),
   '@main': resolve(__dirname, 'src/main'),
@@ -11,6 +16,7 @@ const resolveAlias = {
   // they import obvious. Public consumers still import @scalpel/platform.
   '@platform': resolve(__dirname, 'packages/platform/src'),
   '@scalpel/platform/settings': resolve(__dirname, 'packages/platform/src/common/platform-settings.ts'),
+  '#platform-impl': resolve(__dirname, `packages/platform/src/${platformImpl}.ts`),
 }
 
 export default defineConfig({

@@ -10,6 +10,7 @@ export default defineConfig({
       '@renderer': resolve(__dirname, 'src/renderer/src'),
       '@main': resolve(__dirname, 'src/main'),
       '@platform': resolve(__dirname, 'packages/platform/src'),
+      '#platform-impl': resolve(__dirname, 'packages/platform/src/testing/platform-impl.ts'),
     },
   },
   test: {

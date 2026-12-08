@@ -1,0 +1,28 @@
+import { electronClipboard, electronShortcuts } from '../common/electron'
+import { uiohookInput } from '../common/input'
+import type { PlatformSettingsView } from '../common/platform-settings'
+import { createOverlayWindowBackend } from '../overlay-window-backend'
+import type { PlatformImplementation } from '../platform-impl'
+import type { PlatformSettingsInput } from '../settings-view'
+import type { PlatformEnv } from '../types'
+import { isElevated as windowsIsElevated } from './elevation'
+
+export function createPlatformImplementation(env: PlatformEnv): PlatformImplementation {
+  return {
+    services: {
+      input: uiohookInput,
+      shortcuts: electronShortcuts,
+      clipboard: electronClipboard,
+    },
+    selectBackend: () => ({
+      id: 'windows',
+      backend: createOverlayWindowBackend('windows'),
+    }),
+    isElevated: () => (env.platform === 'win32' ? windowsIsElevated() : false),
+  }
+}
+
+/** The Windows settings view is not implemented yet. */
+export function settingsView(_input: PlatformSettingsInput = {}): PlatformSettingsView {
+  return { available: false, sections: [] }
+}

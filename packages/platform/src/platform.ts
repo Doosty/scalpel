@@ -1,20 +1,7 @@
 import { type ControllerState, controllerTracker } from './common/controller'
 import { reportBreadcrumb } from './common/diagnostics'
-import { electronClipboard } from './common/electron'
-import { uiohookInput } from './common/input'
-import { createLinuxClipboard } from './linux/common/clipboard'
-import { getLinuxDesktop } from './linux/common/desktop'
-import { isNativeWayland } from './linux/common/display'
-import { createLinuxInput } from './linux/common/input'
-import { platformShortcuts } from './linux/common/global-shortcuts'
-import { createLayerShellBackend } from './linux/common/layer-shell/backend'
-import { nativeOverlayBackendId } from './linux/common/native-overlay'
-import { linuxRegularWindowMode } from './linux/common/layer-shell/windowing'
-import { createRegularWindowBackend } from './linux/common/regular-window/backend'
-import { linuxDesktopAdapter } from './linux/desktops'
-import { createOverlayWindowBackend, type OverlayWindowBackendId } from './overlay-window-backend'
-import { isElevated as windowsIsElevated } from './ms-windows/elevation'
-import { currentEnv, detectOperatingSystem, selectBackend } from './select'
+import type { PlatformImplementation } from './platform-impl'
+import { currentEnv } from './select'
 import type {
   Backend,
   BackendId,
@@ -25,6 +12,10 @@ import type {
   Platform,
   WindowTracker,
 } from './types'
+import { createPlatformImplementation } from '#platform-impl'
+
+const bootEnv = currentEnv()
+const impl: PlatformImplementation = createPlatformImplementation(bootEnv)
 
 let selected: { id: BackendId; backend: Backend } | null = null
 
@@ -32,45 +23,14 @@ let selected: { id: BackendId; backend: Backend } | null = null
  *  and the compositor cannot change underneath a running process. */
 function active(): { id: BackendId; backend: Backend } {
   if (selected) return selected
-  // Boot registers the native overlay before feature code calls the facade, so
-  // layer-shell wins over the X11 fallback without changing OS detection.
-  const overlayId = nativeOverlayBackendId()
-  if (linuxRegularWindowMode()) {
-    selected = { id: 'window', backend: createRegularWindowBackend() }
-  } else if (overlayId === 'layer-shell' || overlayId === 'kwin-layer-shell') {
-    selected = { id: overlayId, backend: createLayerShellBackend() }
-  } else {
-    const env = currentEnv()
-    const id = selectBackend(env)
-    // Only the shared X11/XWayland overlay has a desktop-specific decoration
-    // hook. Resolve it from the profile boot already selected; an Auto profile
-    // has no compositor-specific integration here.
-    const desktop = getLinuxDesktop()
-    const x11Overlay = id === 'x11' && desktop !== 'auto' ? linuxDesktopAdapter(desktop).x11Overlay : undefined
-    selected = { id, backend: createOverlayWindowBackend(id as OverlayWindowBackendId, x11Overlay) }
-  }
-  reportBreadcrumb(`platform backend selected id=${selected.id} native=${overlayId ?? '-'}`, 'debug')
+  selected = impl.selectBackend()
+  reportBreadcrumb(`platform backend selected id=${selected.id}`, 'debug')
   return selected
 }
 
 const backend = (): Backend => active().backend
 
-// An explicit native-Wayland Ozone flag is a deliberate opt-in. Until a
-// settings-backed backend selection exists, that is the only case where the
-// default clipboard leaves Electron; a backend override still wins.
-const bootEnv = currentEnv()
-const bootOs = detectOperatingSystem(bootEnv)
-const nativeWaylandClipboard =
-  bootEnv.platform === 'linux' && isNativeWayland(bootEnv.argv) ? createLinuxClipboard(bootEnv) : null
-const linuxInput = bootEnv.platform === 'linux' ? createLinuxInput(bootEnv) : null
-
-const sharedServices: BackendServices = {
-  input: linuxInput ?? uiohookInput,
-  // Stable Linux-aware delegate. Electron remains the implementation on X11,
-  // macOS and Windows; a backend can still override it through `services`.
-  shortcuts: platformShortcuts,
-  clipboard: nativeWaylandClipboard ?? electronClipboard,
-}
+const sharedServices: BackendServices = impl.services
 
 /** Resolves on use, so a backend can replace a service without forcing the
  *  facade's service objects to be getters that select a backend on access. */
@@ -163,9 +123,8 @@ const facade: Platform = {
   // Every backend reports the game window through electron-overlay-window's
   // controller, so its events and target state never select a backend.
   windowTracker: controllerTracker(trackerMethods),
-  // The Windows admin check is inert on every other OS: it is not called at
-  // all there, so no `net session` subprocess is started on Linux or macOS.
-  isElevated: () => (bootOs === 'windows' ? windowsIsElevated() : false),
+  // The OS implementation decides whether an admin check even exists.
+  isElevated: () => impl.isElevated(),
 }
 
 /** The platform integration for this process. */

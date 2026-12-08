@@ -9,7 +9,8 @@
       "@main/*": ["src/main/*"],
       "@renderer/*": ["src/renderer/src/*"],
       "@platform/*": ["packages/platform/src/*"],
-      "@scalpel/platform/settings": ["packages/platform/src/common/platform-settings.ts"]
+      "@scalpel/platform/settings": ["packages/platform/src/common/platform-settings.ts"],
+      "#platform-impl": ["packages/platform/src/platform-impl.ts"]
     },
     "jsx": "react-jsx",
     "strict": true,

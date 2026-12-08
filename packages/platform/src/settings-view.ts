@@ -1,14 +1,12 @@
+import type { LinuxSettingsInput } from './linux/linux-settings'
 import type { PlatformSettingsView } from './common/platform-settings'
-import { linuxSettingsView, type LinuxSettingsInput } from './linux/linux-settings'
-import { currentEnv, detectOperatingSystem } from './select'
+import { settingsView as settingsViewImpl } from '#platform-impl'
 
 export type PlatformSettingsInput = LinuxSettingsInput
 
-/** Neutral entry point for the host settings UI. It routes to an OS-specific
- *  view builder inside the package and reports `available: false` elsewhere, so
- *  app code never needs to detect an operating system to decide what to show. */
+/** Neutral entry point for the host settings UI. The build-selected OS
+ *  implementation decides whether a view exists, so app code never detects an
+ *  operating system to decide what to show. */
 export function platformSettingsView(input: PlatformSettingsInput = {}): PlatformSettingsView {
-  const env = input.env ?? currentEnv()
-  if (detectOperatingSystem(env) !== 'linux') return { available: false, sections: [] }
-  return linuxSettingsView({ ...input, env })
+  return settingsViewImpl(input)
 }
