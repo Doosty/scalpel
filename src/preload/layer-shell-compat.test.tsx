@@ -3,11 +3,7 @@ import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS } from '@shared/contracts/ipc'
-import {
-  installLayerShellCompat,
-  layerSurfaceHasFocus,
-  onLayerSurfaceFocus,
-} from './layer-shell-compat'
+import { installLayerShellCompat, layerSurfaceHasFocus, onLayerSurfaceFocus } from './layer-shell-compat'
 
 const mock = vi.hoisted(() => {
   const keyboardFocusHandlers: Array<(event: unknown, focused: unknown) => void> = []
