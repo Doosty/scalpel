@@ -12,6 +12,10 @@ const mock = vi.hoisted(() => ({
 }))
 vi.mock('node:child_process', () => ({ execFile: vi.fn(), execFileSync: vi.fn(), execSync: mock.elevation }))
 vi.mock('electron-overlay-window', () => ({ OverlayController: mock.controller }))
+// The test dispatcher imports the Linux implementation on every host; xcb
+// imports koffi, which has no binary for this test's platform. Nothing here
+// calls into X11.
+vi.mock('koffi', () => ({ default: {} }))
 vi.mock('./overlay-window-backend', () => ({
   createOverlayWindowBackend: () => ({
     traits: { compositorFocus: mock.overlayWindow.compositorFocus },

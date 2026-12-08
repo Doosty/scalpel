@@ -116,6 +116,8 @@ beforeEach(() => {
 
 describe('Compositor manual dialog focus', () => {
   beforeEach(() => {
+    // These cases exercise the X11 overlay path, including unmapping on hide.
+    vi.stubGlobal('process', { ...process, platform: 'linux' })
     vi.useFakeTimers()
     mock.allowed = true
     mock.compositorFocus = true
@@ -130,6 +132,7 @@ describe('Compositor manual dialog focus', () => {
     vi.clearAllTimers()
     vi.useRealTimers()
     vi.clearAllMocks()
+    vi.unstubAllGlobals()
   })
   it('explicitly requests focus on open without waiting for mouse movement', () => {
     expect(mock.activate).toHaveBeenCalledOnce()
