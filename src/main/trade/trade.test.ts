@@ -1152,63 +1152,69 @@ describe('searchTrade filter-group dispatch', () => {
   it.each([
     ['yes', 'true'],
     ['no', 'false'],
-  ] as const)('sanctified chipState "%s" sends misc_filters.sanctified:%s on a PoE2 rare (#597)', async (chipState, option) => {
-    setPoeVersion(2)
-    const sanctifiedRare = {
-      name: 'Storm Caller',
-      baseType: 'Sapphire Ring',
-      itemClass: 'Rings',
-      rarity: 'Rare',
-    }
-    const filters: StatFilter[] = [
-      {
-        id: 'misc.sanctified',
-        text: 'Sanctified',
-        type: 'misc',
-        enabled: false,
-        chipState,
-        value: null,
-        min: null,
-        max: null,
-      },
-    ]
-    await searchTrade('Runes of Aldur', sanctifiedRare, filters, {
-      tradeStatus: 'any',
-      tradePriceOption: 'chaos_divine',
-    })
-    const req = capturedRequests.find((r) => r.url.includes('/search/'))
-    expect(req).toBeDefined()
-    const body = parseCapturedBody(req)
-    expect(body.query.filters.misc_filters?.filters.sanctified).toEqual({ option })
-  })
+  ] as const)(
+    'sanctified chipState "%s" sends misc_filters.sanctified:%s on a PoE2 rare (#597)',
+    async (chipState, option) => {
+      setPoeVersion(2)
+      const sanctifiedRare = {
+        name: 'Storm Caller',
+        baseType: 'Sapphire Ring',
+        itemClass: 'Rings',
+        rarity: 'Rare',
+      }
+      const filters: StatFilter[] = [
+        {
+          id: 'misc.sanctified',
+          text: 'Sanctified',
+          type: 'misc',
+          enabled: false,
+          chipState,
+          value: null,
+          min: null,
+          max: null,
+        },
+      ]
+      await searchTrade('Runes of Aldur', sanctifiedRare, filters, {
+        tradeStatus: 'any',
+        tradePriceOption: 'chaos_divine',
+      })
+      const req = capturedRequests.find((r) => r.url.includes('/search/'))
+      expect(req).toBeDefined()
+      const body = parseCapturedBody(req)
+      expect(body.query.filters.misc_filters?.filters.sanctified).toEqual({ option })
+    },
+  )
 
   it.each([
     ['yes', 'true'],
     ['no', 'false'],
-  ] as const)('twice-corrupted chipState "%s" sends misc_filters.twice_corrupted:%s (#694)', async (chipState, option) => {
-    setPoeVersion(1)
-    const unique = { name: 'Mageblood', baseType: 'Heavy Belt', itemClass: 'Belts', rarity: 'Unique' }
-    const chip = (id: string, text: string, state: 'yes' | 'no'): StatFilter => ({
-      id,
-      text,
-      type: 'misc',
-      enabled: false,
-      chipState: state,
-      value: null,
-      min: null,
-      max: null,
-    })
-    const filters = [
-      chip('misc.corrupted', 'Corrupted', 'yes'),
-      chip('misc.twice_corrupted', 'Twice Corrupted', chipState),
-    ]
-    await searchTrade('Standard', unique, filters, { tradeStatus: 'any', tradePriceOption: 'chaos_divine' })
-    const req = capturedRequests.find((r) => r.url.includes('/search/'))
-    expect(req).toBeDefined()
-    const body = parseCapturedBody(req)
-    expect(body.query.filters.misc_filters?.filters.corrupted).toEqual({ option: 'true' })
-    expect(body.query.filters.misc_filters?.filters.twice_corrupted).toEqual({ option })
-  })
+  ] as const)(
+    'twice-corrupted chipState "%s" sends misc_filters.twice_corrupted:%s (#694)',
+    async (chipState, option) => {
+      setPoeVersion(1)
+      const unique = { name: 'Mageblood', baseType: 'Heavy Belt', itemClass: 'Belts', rarity: 'Unique' }
+      const chip = (id: string, text: string, state: 'yes' | 'no'): StatFilter => ({
+        id,
+        text,
+        type: 'misc',
+        enabled: false,
+        chipState: state,
+        value: null,
+        min: null,
+        max: null,
+      })
+      const filters = [
+        chip('misc.corrupted', 'Corrupted', 'yes'),
+        chip('misc.twice_corrupted', 'Twice Corrupted', chipState),
+      ]
+      await searchTrade('Standard', unique, filters, { tradeStatus: 'any', tradePriceOption: 'chaos_divine' })
+      const req = capturedRequests.find((r) => r.url.includes('/search/'))
+      expect(req).toBeDefined()
+      const body = parseCapturedBody(req)
+      expect(body.query.filters.misc_filters?.filters.corrupted).toEqual({ option: 'true' })
+      expect(body.query.filters.misc_filters?.filters.twice_corrupted).toEqual({ option })
+    },
+  )
 
   it('a sanctified chip left on "any" (no chipState) sends no sanctified filter', async () => {
     setPoeVersion(2)
@@ -2018,40 +2024,41 @@ describe('searchTrade filter-group dispatch', () => {
     expect(allFilters.type_filters.filters.ilvl).toEqual({ max: 80 })
   })
 
-  it.each([
-    1, 2,
-  ] as const)('PoE%i enabled misc.req_level row lands in req_filters.filters.lvl as a max cap', async (version) => {
-    setPoeVersion(version)
-    const helmet = {
-      name: '',
-      baseType: 'Iron Hat',
-      itemClass: 'Helmets',
-      rarity: 'Rare',
-    }
-    const reqLevelRow: StatFilter[] = [
-      {
-        id: 'misc.req_level',
-        text: 'Level Requirement',
-        type: 'gem',
-        enabled: true,
-        value: 40,
-        min: null,
-        max: 40,
-      },
-    ]
-    await searchTrade('Dread Visor', helmet, reqLevelRow, {
-      tradeStatus: 'any',
-      tradePriceOption: version === 1 ? 'chaos_divine' : 'exalted_divine',
-    })
-    const req = capturedRequests.find((r) => r.url.includes('/search/'))
-    const body = parseCapturedBody(req)
-    const allFilters = body.query.filters as Record<string, { filters: Record<string, unknown> }>
-    expect(allFilters.req_filters).toBeDefined()
-    expect(allFilters.req_filters.filters.lvl).toEqual({ max: 40 })
-    // misc_filters has no lvl key -- routing it there would be silently dropped
-    expect(allFilters.misc_filters?.filters?.lvl).toBeUndefined()
-    expect(allFilters.type_filters?.filters?.lvl).toBeUndefined()
-  })
+  it.each([1, 2] as const)(
+    'PoE%i enabled misc.req_level row lands in req_filters.filters.lvl as a max cap',
+    async (version) => {
+      setPoeVersion(version)
+      const helmet = {
+        name: '',
+        baseType: 'Iron Hat',
+        itemClass: 'Helmets',
+        rarity: 'Rare',
+      }
+      const reqLevelRow: StatFilter[] = [
+        {
+          id: 'misc.req_level',
+          text: 'Level Requirement',
+          type: 'gem',
+          enabled: true,
+          value: 40,
+          min: null,
+          max: 40,
+        },
+      ]
+      await searchTrade('Dread Visor', helmet, reqLevelRow, {
+        tradeStatus: 'any',
+        tradePriceOption: version === 1 ? 'chaos_divine' : 'exalted_divine',
+      })
+      const req = capturedRequests.find((r) => r.url.includes('/search/'))
+      const body = parseCapturedBody(req)
+      const allFilters = body.query.filters as Record<string, { filters: Record<string, unknown> }>
+      expect(allFilters.req_filters).toBeDefined()
+      expect(allFilters.req_filters.filters.lvl).toEqual({ max: 40 })
+      // misc_filters has no lvl key -- routing it there would be silently dropped
+      expect(allFilters.misc_filters?.filters?.lvl).toBeUndefined()
+      expect(allFilters.type_filters?.filters?.lvl).toBeUndefined()
+    },
+  )
 
   it('disabled misc.req_level row leaves req_filters out of the query', async () => {
     setPoeVersion(1)

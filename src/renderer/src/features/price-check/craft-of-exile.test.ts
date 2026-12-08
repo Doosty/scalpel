@@ -73,15 +73,11 @@ describe('craftOfExileUrl', () => {
     expect(craftOfExileUrl({ ...boots, rarity: 'Unique' }, 1)).toBeUndefined()
   })
 
-  it.each([
-    'Maps',
-    'Waystones',
-    'Tablet',
-    'Heist Contracts',
-    'Heist Blueprints',
-    'Relics',
-  ])('skips %s, which Craft of Exile cannot import', (itemClass) => {
-    const text = ring.replace('Item Class: Rings', `Item Class: ${itemClass}`)
-    expect(craftOfExileUrl(item(text), 1)).toBeUndefined()
-  })
+  it.each(['Maps', 'Waystones', 'Tablet', 'Heist Contracts', 'Heist Blueprints', 'Relics'])(
+    'skips %s, which Craft of Exile cannot import',
+    (itemClass) => {
+      const text = ring.replace('Item Class: Rings', `Item Class: ${itemClass}`)
+      expect(craftOfExileUrl(item(text), 1)).toBeUndefined()
+    },
+  )
 })
