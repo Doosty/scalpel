@@ -9,21 +9,29 @@ package must not import from Scalpel's `src/` or depend on React.
 
 ```text
 packages/platform/src/
+  platform-impl.ts           build-selected contract (#platform-impl)
   platform.ts                lazy router; one backend per process, exposed as platform()
-  select.ts                  OS/desktop detection and backend selection
-  boot.ts                    Ozone launch/restart args and Electron defaults
+  select.ts                  neutral OS detection and fallback backend selection
+  boot.ts                    host-facing boot wrapper; policy lives behind #platform-impl
   types.ts                   process/backend contracts (Backend, Traits, InputHook, ...)
-  overlay-window-backend.ts  electron-overlay-window backend + per-OS helpers
+  overlay-window-backend.ts  OS-neutral electron-overlay-window backend
   common/                    shared mechanisms; never imports linux/ or ms-windows/
                              (the settings contract it hosts is currently Linux-shaped)
   linux/
+    index.ts                 Linux-only public API (@scalpel/platform/linux)
+    impl.ts                  Linux PlatformImplementation and settings view
+    boot.ts                  Linux boot policy (Ozone, native Wayland, defaults)
+    select.ts                compositor/desktop detection and relaunch args
     linux-settings.ts        Platform settings descriptors, defaults and notices
     settings-rules*.ts       editable defaults + compatibility rules
     common/                  Linux-wide mechanisms; never imports a desktop
+      x11-xwayland/          X11 overlay support: focus handoff, DIP, transient
     desktops/                desktop adapters, registry and geometry providers
       index.ts               registry: adapters, providers, defaults and game mode
       kde-plasma/ niri/ sway/ umbriel/ hyprland/
-  ms-windows/                Windows admin check, cursor warp, DIP conversion
+  ms-windows/                Windows implementation, admin check, cursor, DIP
+  macos/                     macOS implementation
+  testing/                   Vitest dispatcher across the three implementations
 ```
 
 Imports only flow down this tree. Shared code never names a compositor: it asks
@@ -31,9 +39,31 @@ the registry for a `LinuxDesktopAdapter` by id. `linux/common` must not import
 `linux/desktops`, and desktop adapters must not import each other. A unit test
 (`layering.test.ts`) and `scripts/check-import-aliases.mjs` enforce this in CI.
 Files under `linux/desktops` import the shared layers through `@platform/...`
-(`@platform/common`, `@platform/linux/common`, `@platform/select`,
+(`@platform/common`, `@platform/linux/common`, `@platform/linux/select`,
 `@platform/types`), so the layer a compositor uses is visible without resolving
 relative paths.
+
+## Build-time OS selection
+
+One OS implementation is compiled into each binary. `electron-vite` reads
+`SCALPEL_TARGET_OS` (default: `process.platform`) and aliases:
+
+| Alias | Linux | Windows | macOS |
+| --- | --- | --- | --- |
+| `#platform-impl` | `linux/impl.ts` | `ms-windows/impl.ts` | `macos/impl.ts` |
+| `#main-platform` | `src/main/platform-runtime/linux.ts` | neutral `src/main/platform-runtime.ts` | neutral |
+
+`#platform-impl` supplies services, backend selection, boot policy,
+`currentEnv` and the settings view. `#main-platform` supplies the host's
+Linux observability (game mode, Wayland focus, resolved backends, bounds
+tracking) with neutral answers elsewhere, so host code imports one stable API.
+`@scalpel/platform/linux` is the Linux-only public entrypoint; the root barrel
+is cross-OS.
+
+Vitest maps both aliases to dispatchers so one process can test all three.
+Every production build walks its module graph and fails if the target reaches
+another OS's directory (`packages/platform/src/linux` vs `ms-windows`, or the
+Linux host entry). Windows and Linux CI builds enforce it.
 
 ## Backends
 
@@ -64,7 +94,7 @@ restore the previous toplevel.
 
 ## Desktop detection
 
-`select.ts` resolves the desktop from proof, not from names alone:
+`linux/select.ts` resolves the desktop from proof, not from names alone:
 `XDG_CURRENT_DESKTOP` is frequently unset, generic, or written by a session
 manager. Order:
 
@@ -174,8 +204,8 @@ Title-only sources (X11 hook, `desktopCapturer`) cannot enforce app-id hints.
 
 Live changes: input, clipboard, desktop and PoE display mode. Windowing mode,
 shortcut backend and Scalpel display mode need a relaunch; a real
-`--ozone-platform=` flag locks the display selector. Electron defaults and
-managed relaunch args are in `boot.ts`.
+`--ozone-platform=` flag locks the display selector. Linux defaults and managed
+relaunch args are in `linux/boot.ts`.
 
 ## Desktop adapters
 
