@@ -2,7 +2,7 @@ import { electronClipboard, electronShortcuts } from '../common/electron'
 import { uiohookInput } from '../common/input'
 import type { PlatformSettingsView } from '../common/platform-settings'
 import { createOverlayWindowBackend } from '../overlay-window-backend'
-import type { PlatformImplementation } from '../platform-impl'
+import type { PlatformBoot, PlatformImplementation } from '../platform-impl'
 import type { PlatformSettingsInput } from '../settings-view'
 import type { PlatformEnv } from '../types'
 import { isElevated as windowsIsElevated } from './elevation'
@@ -25,4 +25,14 @@ export function createPlatformImplementation(env: PlatformEnv): PlatformImplemen
 /** The Windows settings view is not implemented yet. */
 export function settingsView(_input: PlatformSettingsInput = {}): PlatformSettingsView {
   return { available: false, sections: [] }
+}
+
+export const boot: PlatformBoot = {
+  preparePlatformLaunch: () => null,
+  restartPlatformArgs: (env) => env.argv.slice(1),
+  applyPlatformDefaults: () => {},
+  startPlatform: () => {},
+  warmToolCaches: () => Promise.resolve(),
+  applyPlatformPreference: () => {},
+  startNativeWaylandSupport: () => {},
 }

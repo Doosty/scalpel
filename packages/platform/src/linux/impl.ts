@@ -18,6 +18,8 @@ import { createRegularWindowBackend } from './common/regular-window/backend'
 import { linuxDesktopAdapter } from './desktops'
 import { linuxSettingsView } from './linux-settings'
 
+export { boot } from './boot'
+
 export function createPlatformImplementation(env: PlatformEnv): PlatformImplementation {
   const nativeWaylandClipboard =
     env.platform === 'linux' && isNativeWayland(env.argv) ? createLinuxClipboard(env) : null
