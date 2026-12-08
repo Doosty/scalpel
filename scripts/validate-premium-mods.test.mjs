@@ -1,7 +1,7 @@
 /**
  * Tests for scripts/validate-premium-mods.mjs
  * Co-located with the script under scripts/ per project convention.
- * vitest.config.ts includes scripts/**\/\*.test.mjs with node environment.
+ * vitest.config.mts includes scripts/**\/\*.test.mjs with node environment.
  */
 import { createRequire } from 'node:module'
 import { join, dirname } from 'node:path'

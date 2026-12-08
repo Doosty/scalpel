@@ -37,25 +37,26 @@ describe('ninjaItemText on the real character fixture', () => {
     expect(equipped.length).toBeGreaterThan(10)
   })
 
-  it.each(
-    equipped.map((d) => [d.inventoryId ?? d.typeLine, d] as const),
-  )('round-trips %s through parseItemText', (_slot, d) => {
-    const text = ninjaItemText(d)
-    expect(text).not.toBeNull()
-    const item = parseItemText(text as string)
-    expect(item).not.toBeNull()
-    expect(item?.rarity).toBe(RARITY[d.frameType ?? 0])
-    expect(item?.baseType).toBe(d.typeLine)
-    expect(item?.name).toBe(d.name)
-    expect(item?.itemLevel).toBe(d.ilvl)
-    expect(item?.explicits.length).toBe(explicitCount(d))
-    expect(item?.implicits.length).toBe(d.implicitMods.length)
-    expect(item?.armour).toBe(defence(d, 'Armour'))
-    expect(item?.evasion).toBe(defence(d, 'Evasion Rating'))
-    expect(item?.energyShield).toBe(defence(d, 'Energy Shield'))
-    expect(item?.ward).toBe(defence(d, 'Runic Ward'))
-    expect(item?.corrupted).toBe(d.corrupted === true)
-  })
+  it.each(equipped.map((d) => [d.inventoryId ?? d.typeLine, d] as const))(
+    'round-trips %s through parseItemText',
+    (_slot, d) => {
+      const text = ninjaItemText(d)
+      expect(text).not.toBeNull()
+      const item = parseItemText(text as string)
+      expect(item).not.toBeNull()
+      expect(item?.rarity).toBe(RARITY[d.frameType ?? 0])
+      expect(item?.baseType).toBe(d.typeLine)
+      expect(item?.name).toBe(d.name)
+      expect(item?.itemLevel).toBe(d.ilvl)
+      expect(item?.explicits.length).toBe(explicitCount(d))
+      expect(item?.implicits.length).toBe(d.implicitMods.length)
+      expect(item?.armour).toBe(defence(d, 'Armour'))
+      expect(item?.evasion).toBe(defence(d, 'Evasion Rating'))
+      expect(item?.energyShield).toBe(defence(d, 'Energy Shield'))
+      expect(item?.ward).toBe(defence(d, 'Runic Ward'))
+      expect(item?.corrupted).toBe(d.corrupted === true)
+    },
+  )
 
   it('resolves the class of every item in the fixture, flasks and jewels included', () => {
     const all = [...character.flasks, ...character.jewels].map((e) => NinjaItemDataSchema.parse(e.itemData))

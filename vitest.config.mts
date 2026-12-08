@@ -6,13 +6,13 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@shared': resolve(__dirname, 'src/shared'),
-      '@renderer': resolve(__dirname, 'src/renderer/src'),
-      '@main': resolve(__dirname, 'src/main'),
-      '@platform': resolve(__dirname, 'packages/platform/src'),
-      '@scalpel/platform/linux': resolve(__dirname, 'packages/platform/src/linux/index.ts'),
-      '#platform-impl': resolve(__dirname, 'packages/platform/src/testing/platform-impl.ts'),
-      '#main-platform': resolve(__dirname, 'src/main/platform-runtime/linux.ts'),
+      '@shared': resolve(import.meta.dirname, 'src/shared'),
+      '@renderer': resolve(import.meta.dirname, 'src/renderer/src'),
+      '@main': resolve(import.meta.dirname, 'src/main'),
+      '@platform': resolve(import.meta.dirname, 'packages/platform/src'),
+      '@scalpel/platform/linux': resolve(import.meta.dirname, 'packages/platform/src/linux/index.ts'),
+      '#platform-impl': resolve(import.meta.dirname, 'packages/platform/src/testing/platform-impl.ts'),
+      '#main-platform': resolve(import.meta.dirname, 'src/main/platform-runtime/linux.ts'),
     },
   },
   test: {

@@ -15,6 +15,7 @@
       "#main-platform": ["src/main/platform-runtime.ts"]
     },
     "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "strict": true,
     "allowJs": true,
     "skipLibCheck": true,
@@ -29,8 +30,7 @@
     "src/plugin-sdk/**/*",
     "packages/platform/src/**/*",
     "packages/stream-contract/src/**/*",
-    "src/renderer/src/env.d.ts",
-    "electron.vite.config.ts"
+    "src/renderer/src/env.d.ts"
   ],
   "exclude": ["src/plugin-sdk/dist/**", "src/plugin-sdk/node_modules/**", "src/shared/data/filter/filter-actions.ts"]
 }

@@ -42,14 +42,13 @@ describe('parseLeagueList', () => {
 })
 
 describe('migrateLeague', () => {
-  it.each([
-    'Limey Whelps (PL86569)',
-    'Hardcore Friends (PL12345)',
-    'Friends (PL12345) ',
-  ])('preserves private league %s when absent from the public list', (league) => {
-    expect(migrateLeague(league, ['Allflame', 'Hardcore Allflame', 'Standard', 'Hardcore'])).toBeNull()
-    expect(migrateLeague(league, [])).toBeNull()
-  })
+  it.each(['Limey Whelps (PL86569)', 'Hardcore Friends (PL12345)', 'Friends (PL12345) '])(
+    'preserves private league %s when absent from the public list',
+    (league) => {
+      expect(migrateLeague(league, ['Allflame', 'Hardcore Allflame', 'Standard', 'Hardcore'])).toBeNull()
+      expect(migrateLeague(league, [])).toBeNull()
+    },
+  )
 
   it('returns null when current league is still valid', () => {
     expect(migrateLeague('Mirage', ['Mirage', 'Hardcore Mirage', 'Standard', 'Hardcore'])).toBeNull()

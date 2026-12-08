@@ -171,18 +171,18 @@ function lastEscapeCallback(): () => void {
 }
 
 describe('Hyprland dialog shortcut dismissal', () => {
-  it.each([
-    true,
-    false,
-  ])('uses live compositor focus (%s) for Escape when only an annotation is open', async (allowed) => {
-    const onEscape = vi.fn()
-    await loadHotkeys(onEscape)
-    platformMockState.compositorFocus = true
-    platformMockState.inputAllowed = allowed
-    overlayControllerState.targetHasFocus = false
-    emitKeydown(ESCAPE_KEYDOWN)
-    expect(onEscape).toHaveBeenCalledTimes(allowed ? 1 : 0)
-  })
+  it.each([true, false])(
+    'uses live compositor focus (%s) for Escape when only an annotation is open',
+    async (allowed) => {
+      const onEscape = vi.fn()
+      await loadHotkeys(onEscape)
+      platformMockState.compositorFocus = true
+      platformMockState.inputAllowed = allowed
+      overlayControllerState.targetHasFocus = false
+      emitKeydown(ESCAPE_KEYDOWN)
+      expect(onEscape).toHaveBeenCalledTimes(allowed ? 1 : 0)
+    },
+  )
   it('uses the close handler instead of starting another filter lookup', async () => {
     const close = vi.fn()
     const hotkeys = await loadHotkeys(close)
