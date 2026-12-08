@@ -44,3 +44,36 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # The Windows job proves the Windows graph excludes Linux. This job proves
+  # the Linux graph excludes Windows and that the Linux-only code paths still
+  # typecheck, test and build before a release tag exists.
+  check-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Linux native build deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+              libxcb1-dev libxtst-dev libxss-dev libxkbfile-dev \
+              libx11-dev libxext-dev libxrandr-dev libxinerama-dev \
+              libxcursor-dev libxi-dev libxkbcommon-dev libfuse2 \
+              libwayland-dev libwayland-bin
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run build:i18n && npm run typecheck
+
+      - name: Test
+        run: npm run test
+
+      - name: Build
+        run: npm run build
