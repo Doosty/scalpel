@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import type { BrowserWindow } from 'electron'
+import { describe, expect, it, vi } from 'vitest'
 import * as linux from '@scalpel/platform/linux'
 import * as neutral from './platform-runtime'
 
@@ -41,6 +42,17 @@ describe('neutral platform runtime', () => {
       getLinuxDesktop: neutral.getLinuxDesktop(),
       effectiveBackends: neutral.resolveLinuxEffectiveBackendsSnapshot(),
     })
+  })
+
+  it('does not wire Linux bounds tracking off Linux', () => {
+    const on = vi.fn()
+    const win = { on } as unknown as BrowserWindow
+    neutral.trackOverlayBounds(
+      win,
+      () => false,
+      () => {},
+    )
+    expect(on).not.toHaveBeenCalled()
   })
 
   it('returns unsubscribe functions for both subscriptions', () => {

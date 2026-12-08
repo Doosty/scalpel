@@ -1,3 +1,4 @@
+import type { BrowserWindow } from 'electron'
 import type * as LinuxApi from '@scalpel/platform/linux'
 
 /** Linux-only runtime facts the host consults (game mode, Wayland focus,
@@ -18,7 +19,11 @@ export type MainPlatformApi = Pick<
   | 'onRecentWindowHintsChange'
   | 'getLinuxDesktop'
   | 'resolveLinuxEffectiveBackendsSnapshot'
->
+> & {
+  /** Linux has move/resize events but no completion events; debounce and
+   *  persist once the gesture settles. A no-op everywhere else. */
+  trackOverlayBounds(win: BrowserWindow, isProgrammatic: () => boolean, persist: () => void): void
+}
 
 const api: MainPlatformApi = {
   overlayBoundsAreLogical: () => false,
@@ -33,6 +38,7 @@ const api: MainPlatformApi = {
   onRecentWindowHintsChange: () => () => {},
   getLinuxDesktop: () => 'auto',
   resolveLinuxEffectiveBackendsSnapshot: () => null,
+  trackOverlayBounds: () => {},
 }
 
 export const {
@@ -48,4 +54,5 @@ export const {
   onRecentWindowHintsChange,
   getLinuxDesktop,
   resolveLinuxEffectiveBackendsSnapshot,
+  trackOverlayBounds,
 } = api
