@@ -27,19 +27,26 @@ test('clamps off-screen saved position on startup when onboarding completed', as
     const state = await scalpel.app.evaluate(({ BrowserWindow, screen }) => {
       const win = BrowserWindow.getAllWindows()[0]
       const b = win.getBounds()
-      const wa = screen.getPrimaryDisplay().workArea
+      // The off-screen position is clamped to the *nearest* display, which is
+      // not necessarily the primary one on a multi-monitor setup.
+      const workAreas = screen.getAllDisplays().map((d) => d.workArea)
       return {
         visible: win.isVisible(),
         bounds: b,
-        workArea: wa,
+        workAreas,
       }
     })
 
     expect(state.visible).toBe(true)
-    expect(state.bounds.x).toBeGreaterThanOrEqual(state.workArea.x)
-    expect(state.bounds.y).toBeGreaterThanOrEqual(state.workArea.y)
-    expect(state.bounds.x + state.bounds.width).toBeLessThanOrEqual(state.workArea.x + state.workArea.width)
-    expect(state.bounds.y + state.bounds.height).toBeLessThanOrEqual(state.workArea.y + state.workArea.height)
+    expect(
+      state.workAreas.some(
+        (wa) =>
+          state.bounds.x >= wa.x &&
+          state.bounds.y >= wa.y &&
+          state.bounds.x + state.bounds.width <= wa.x + wa.width &&
+          state.bounds.y + state.bounds.height <= wa.y + wa.height,
+      ),
+    ).toBe(true)
   } finally {
     await scalpel.cleanup()
   }
