@@ -10,7 +10,10 @@
     "url": "https://github.com/scalpelpoe/scalpel.git"
   },
   "engines": {
-    "node": "^22"
+    "node": "^22 || ^24"
+  },
+  "overrides": {
+    "fast-uri": "^3.1.9"
   },
   "main": "out/main/index.js",
   "scripts": {
@@ -60,12 +63,13 @@
     "react-sortablejs": "^6.1.4",
     "sortablejs": "^1.15.7",
     "uiohook-napi": "^1.5.4",
-    "zod": "^4.1.0",
+    "zod": "^4.6.7",
     "zustand": "^4.5.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.15",
     "@electron/asar": "^4.1.1",
+    "@electron/rebuild": "^4.2.1",
     "@icon-park/react": "^1.4.2",
     "@inlang/paraglide-js": "^2.18.2",
     "@playwright/test": "^1.60.0",
@@ -77,14 +81,13 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@types/sortablejs": "^1.15.9",
-    "@vitejs/plugin-react": "^4.3.4",
+    "@vitejs/plugin-react": "^5.2.0",
     "ajv": "^8.20.0",
     "autoprefixer": "^10.4.27",
     "cheerio": "^1.2.0",
-    "electron": "^32.3.3",
-    "electron-builder": "^25.1.8",
-    "electron-rebuild": "^3.2.9",
-    "electron-vite": "^2.3.0",
+    "electron": "^43.9.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
     "esbuild": "^0.28.0",
     "husky": "^9.1.7",
     "jsdom": "^29.1.1",
@@ -99,6 +102,7 @@
     "storybook": "^10.3.6",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.6.3",
+    "vite": "^8.4.1",
     "vitest": "^4.1.4"
   },
   "lint-staged": {
