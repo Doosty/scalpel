@@ -297,11 +297,18 @@ export function RegexGenerator({ settings, update, tryHotkey }: Props): JSX.Elem
     setPresetColor(preset.color)
     setEditingPresetId(preset.id)
     const targetGenerator = (preset.generator ?? defaultGenerator) as GeneratorKey
-    if (targetGenerator !== generator) _setGenerator(targetGenerator)
-    // Let the target generator mount before hydrating via its ref.
-    requestAnimationFrame(() => {
+    const apply = (): void => {
       refForGenerator(targetGenerator).current?.applyPreset(preset)
-    })
+    }
+    if (targetGenerator === generator) {
+      // Already mounted: applying in a frame would let a keystroke typed right
+      // after the preset appears get overwritten by the preset's own value.
+      apply()
+    } else {
+      _setGenerator(targetGenerator)
+      // Let the newly selected target mount before hydrating via its ref.
+      requestAnimationFrame(apply)
+    }
   }
 
   // Save the copy, then load it: once it is the editing preset, tweaks auto-save
