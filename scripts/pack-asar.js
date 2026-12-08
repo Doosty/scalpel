@@ -33,6 +33,17 @@ const EXCLUDE = new Set([
   'electron',
   '@electron/get',
   '@types/node', // electron runtime (already present)
+  // Electron is a dev tool, but electron-overlay-window's peer dependency makes
+  // npm list it (and its @electron/get download tree) as production. None of it
+  // belongs in the packaged app.
+  '@electron-internal/extract-zip',
+  'progress',
+  'sumchecker',
+  'undici',
+  'undici-types',
+  'graceful-fs',
+  'debug',
+  'ms',
 ])
 
 const nodeModulesSrc = path.join(projectRoot, 'node_modules')
@@ -64,7 +75,9 @@ for (const p of prodPaths) {
   const nmIdx = parts.lastIndexOf('node_modules')
   if (nmIdx === -1) continue
   const pkgName = parts[nmIdx + 1].startsWith('@') ? `${parts[nmIdx + 1]}/${parts[nmIdx + 2]}` : parts[nmIdx + 1]
-  if (EXCLUDE.has(pkgName)) continue
+  if (EXCLUDE.has(pkgName) || pkgName.startsWith('@types/')) continue
+  // Nested dependencies under the electron download tree are build tooling.
+  if (p.includes('node_modules/electron/') || p.includes('node_modules/@electron/get/')) continue
   prodPackages.add(p)
 }
 

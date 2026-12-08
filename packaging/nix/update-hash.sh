@@ -30,8 +30,9 @@ if [ -z "$got" ]; then
   exit 1
 fi
 
-# 2. Write the discovered hash back.
-sed -i "s/npmDepsHash = lib.fakeHash/npmDepsHash = \"$got\"/" "$PKG"
+# 2. Write the discovered hash back. Base64 hashes contain `/`, so use `|` as
+# the sed delimiter instead of the default `/`.
+sed -i "s|npmDepsHash = lib.fakeHash|npmDepsHash = \"$got\"|" "$PKG"
 trap - EXIT
 rm -f "$BACKUP"
 

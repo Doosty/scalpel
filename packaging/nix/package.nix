@@ -44,7 +44,7 @@ in
     inherit pname version;
     src = source;
 
-    npmDepsHash = "sha256-sMeCKABpRN4Y6e0qdwC5tYMonU8Q0eiEIOw4mrNgKAw=";
+    npmDepsHash = "sha256-A46VB2ou7gM6sGE+m9Vl4XdKXVYSArnr8Ia6OU/u54Q=";
     makeCacheWritable = true;
 
     nodejs = nodejs_22;
@@ -174,13 +174,11 @@ in
 
       cat > $out/bin/scalpel <<'EOF'
       #!${pkgs.runtimeShell}
-      export SCALPEL_MANAGED_OZONE=1
-      export XDG_SESSION_TYPE="''${XDG_SESSION_TYPE:-x11}"
       export CHROME_DEVEL_SANDBOX="${placeholder "out"}/lib/scalpel/chrome-sandbox"
       export GIO_EXTRA_MODULES="${pkgs.dconf.lib}/lib/gio/modules''${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}"
       export GDK_PIXBUF_MODULE_FILE="${pkgs.librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
       export XDG_DATA_DIRS="${gsettingsSchemas}''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
-      exec ${placeholder "out"}/lib/scalpel/scalpel --ozone-platform=x11 "$@"
+      exec ${placeholder "out"}/lib/scalpel/scalpel "$@"
       EOF
       chmod +x $out/bin/scalpel
 
