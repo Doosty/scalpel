@@ -1,6 +1,6 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import { defineConfig } from 'electron-vite'
 import type { Plugin } from 'vite'
 import pkg from './package.json'
 
@@ -71,10 +71,11 @@ const resolveAlias = {
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@scalpel/item-data'] }), assertPlatformSeparation(targetOs)],
+    plugins: [assertPlatformSeparation(targetOs)],
     resolve: { alias: resolveAlias },
     build: {
-      rollupOptions: {
+      externalizeDeps: { exclude: ['@scalpel/item-data'] },
+      rolldownOptions: {
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
           // utilityProcess child hosting the SMTC natives; forked by
@@ -89,7 +90,6 @@ export default defineConfig({
     },
   },
   preload: {
-    plugins: [externalizeDepsPlugin()],
     resolve: { alias: resolveAlias },
   },
   renderer: {
@@ -99,7 +99,7 @@ export default defineConfig({
       __APP_VERSION__: JSON.stringify(pkg.version),
     },
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         input: {
           overlay: resolve(__dirname, 'src/renderer/index.html'),
           app: resolve(__dirname, 'src/renderer/app.html'),
