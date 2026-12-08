@@ -131,7 +131,9 @@
       "icon": "resources/icon.png",
       "artifactName": "Scalpel.${ext}",
       "desktop": {
-        "StartupWMClass": "scalpel"
+        "entry": {
+          "StartupWMClass": "scalpel"
+        }
       }
     },
     "nsis": {
