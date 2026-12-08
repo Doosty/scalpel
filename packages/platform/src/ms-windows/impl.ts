@@ -2,6 +2,7 @@ import { electronClipboard, electronShortcuts } from '../common/electron'
 import { uiohookInput } from '../common/input'
 import type { PlatformSettingsView } from '../common/platform-settings'
 import { createOverlayWindowBackend } from '../overlay-window-backend'
+import { windowsOverlaySupport } from './overlay-support'
 import type { PlatformBoot, PlatformImplementation } from '../platform-impl'
 import type { PlatformSettingsInput } from '../settings-view'
 import type { PlatformEnv } from '../types'
@@ -16,7 +17,7 @@ export function createPlatformImplementation(env: PlatformEnv): PlatformImplemen
     },
     selectBackend: () => ({
       id: 'windows',
-      backend: createOverlayWindowBackend('windows'),
+      backend: createOverlayWindowBackend(windowsOverlaySupport),
     }),
     isElevated: () => (env.platform === 'win32' ? windowsIsElevated() : false),
   }

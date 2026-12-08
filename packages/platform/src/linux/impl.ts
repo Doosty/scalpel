@@ -1,7 +1,7 @@
 import { electronClipboard } from '../common/electron'
 import { uiohookInput } from '../common/input'
 import type { PlatformSettingsView } from '../common/platform-settings'
-import { createOverlayWindowBackend, type OverlayWindowBackendId } from '../overlay-window-backend'
+import { createOverlayWindowBackend } from '../overlay-window-backend'
 import type { PlatformImplementation } from '../platform-impl'
 import { currentEnv, detectOperatingSystem, selectBackend } from '../select'
 import type { PlatformSettingsInput } from '../settings-view'
@@ -14,6 +14,7 @@ import { createLinuxInput } from './common/input'
 import { createLayerShellBackend } from './common/layer-shell/backend'
 import { linuxRegularWindowMode } from './common/layer-shell/windowing'
 import { nativeOverlayBackendId } from './common/native-overlay'
+import { x11OverlaySupport } from './common/x11-xwayland/overlay-support'
 import { createRegularWindowBackend } from './common/regular-window/backend'
 import { linuxDesktopAdapter } from './desktops'
 import { linuxSettingsView } from './linux-settings'
@@ -47,7 +48,7 @@ export function createPlatformImplementation(env: PlatformEnv): PlatformImplemen
       // has no compositor-specific integration here.
       const desktop = getLinuxDesktop()
       const x11Overlay = id === 'x11' && desktop !== 'auto' ? linuxDesktopAdapter(desktop).x11Overlay : undefined
-      return { id, backend: createOverlayWindowBackend(id as OverlayWindowBackendId, x11Overlay) }
+      return { id, backend: createOverlayWindowBackend(x11OverlaySupport(x11Overlay)) }
     },
     isElevated: () => false,
   }

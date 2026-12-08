@@ -1,6 +1,7 @@
 import { electronClipboard, electronShortcuts } from '../common/electron'
 import { uiohookInput } from '../common/input'
 import type { PlatformSettingsView } from '../common/platform-settings'
+import { identityScreenDip } from '../common/screen-dip'
 import { createOverlayWindowBackend } from '../overlay-window-backend'
 import type { PlatformBoot, PlatformImplementation } from '../platform-impl'
 import type { PlatformSettingsInput } from '../settings-view'
@@ -15,7 +16,7 @@ export function createPlatformImplementation(_env: PlatformEnv): PlatformImpleme
     },
     selectBackend: () => ({
       id: 'macos',
-      backend: createOverlayWindowBackend('macos'),
+      backend: createOverlayWindowBackend({ screenDip: identityScreenDip }),
     }),
     isElevated: () => false,
   }

@@ -2,6 +2,7 @@ import { BrowserWindow, screen, type BrowserWindowConstructorOptions } from 'ele
 import { OverlayController, waylandClipboard } from 'electron-overlay-window'
 import { WaylandHost } from 'electron-overlay-window/dist/wayland/host'
 import { createOverlayWindowBackend } from '../../../overlay-window-backend'
+import { x11OverlaySupport } from '../x11-xwayland/overlay-support'
 import { reportBreadcrumb, reportDiagnostic } from '../../../common/diagnostics'
 import { nativeOverlayActive } from '../native-overlay'
 import { registerCompositorClipboard } from '../wayland/compositor-clipboard'
@@ -146,7 +147,7 @@ function nativeRegularWindowBackend(): Backend {
  *  window itself is a normal focusable toplevel rather than a click-through
  *  overlay surface. */
 function x11RegularWindowBackend(): Backend {
-  const base = createOverlayWindowBackend('x11')
+  const base = createOverlayWindowBackend(x11OverlaySupport())
   const unlocked = { value: false }
   let win: BrowserWindow | null = null
   // Keep the base tracker on the prototype: `targetBounds`/`targetHasFocus` are
