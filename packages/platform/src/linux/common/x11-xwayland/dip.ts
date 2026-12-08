@@ -1,9 +1,10 @@
 import { screen } from 'electron'
 import type { ScreenDip } from '../../../common/screen-dip'
 
-/** Electron 32 exposes neither screenToDipPoint nor screenToDipRect on Linux.
- *  Match electron-overlay-window's native tracker by dividing by the display's
- *  scale factor, so secondary windows and capture crops agree with the overlay. */
+/** Linux does not expose a reliable screen-to-DIP conversion on every supported
+ *  Electron build. Match electron-overlay-window's native tracker by dividing by
+ *  the display's scale factor, so secondary windows and capture crops agree with
+ *  the overlay. */
 function scaleFactorAt(point: { x: number; y: number }): number {
   return screen.getDisplayNearestPoint(point).scaleFactor || 1
 }

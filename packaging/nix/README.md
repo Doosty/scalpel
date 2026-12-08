@@ -72,14 +72,17 @@ nix build ./packaging/nix && ./result/bin/scalpel
 ```
 
 `SCALPEL_HOST_ELECTRON=1` opts into npm's prebuilt Electron + host loader.
-It currently crashes Chromium's GPU process with the main nixpkgs
-Electron/Mesa combination (npm Electron 32.3.3 against Mesa 26.3.1), so use
-the default Nix Electron until `package.json` moves to a matching version.
+The npm workflow now uses Electron 43.9.1. The previous npm Electron 32.3.3
+crashed Chromium's GPU process with Mesa 26.3.1; re-test the host loader before
+relying on it.
 
 The dev shell and the Nix package both use the main nixpkgs Electron (currently
 45.4.1), so the shell matches the packaged app and the host GPU driver.
-`package.json` still pins 32.3.3 for the npm workflow; native addons use N-API,
-so either version loads.
+Electron 44+ made the clipboard API asynchronous; the app still uses the
+synchronous clipboard API. `package.json` pins 43.9.1 (the last line with the
+sync clipboard API) for the npm workflow, while the Nix Electron 45 build is
+ahead of it until the async clipboard refactor lands. Native addons use N-API,
+so either Electron version loads.
 
 ### Files
 
