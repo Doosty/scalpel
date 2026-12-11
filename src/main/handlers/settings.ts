@@ -34,6 +34,7 @@ import { getGameSwitchCoordinator } from '../experimental'
 import { relaunchApp } from '../relaunch'
 import { PLATFORM_SETTING_KEYS, isPlatformSettingKey, readPlatformSettingsView } from '../platform-settings'
 import { recordMainBreadcrumb } from '../diagnostics'
+import { notifyRegexPresetsWritten } from '../regex-remote'
 
 export function register(
   store: Store<AppSettings>,
@@ -211,6 +212,7 @@ export function register(
     const variant: 1 | 2 = key === 'regexPresetsPoe2' ? 2 : 1
     writeActiveRegexPresetsByGameVariant(store, variant, presets)
     broadcastToWindows('regex-presets-changed', event.sender)
+    notifyRegexPresetsWritten()
     return presets
   })
 
@@ -221,6 +223,7 @@ export function register(
     const variant: 1 | 2 = key === 'regexPresetsPoe2' ? 2 : 1
     writeActiveRegexPresetsByGameVariant(store, variant, filtered)
     broadcastToWindows('regex-presets-changed', event.sender)
+    notifyRegexPresetsWritten()
     return filtered
   })
 
@@ -232,6 +235,7 @@ export function register(
     const variant: 1 | 2 = key === 'regexPresetsPoe2' ? 2 : 1
     writeActiveRegexPresetsByGameVariant(store, variant, reordered)
     broadcastToWindows('regex-presets-changed', event.sender)
+    notifyRegexPresetsWritten()
     return reordered
   })
 }

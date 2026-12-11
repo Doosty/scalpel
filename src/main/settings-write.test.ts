@@ -86,6 +86,8 @@ vi.mock('./radial-menu', () => ({
   getRadialMenuOverlay: vi.fn(() => null),
 }))
 
+vi.mock('./regex-remote', () => ({ notifyRegexPresetsWritten: vi.fn() }))
+vi.mock('./window-broadcast', () => ({ broadcastToWindows: vi.fn() }))
 vi.mock('./trade/prices', () => ({
   refreshPrices: vi.fn(),
 }))
